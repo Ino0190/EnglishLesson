@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英語理解度診断 — プロトタイプ</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --ink:#1f2430; --sub:#6b7280; --line:#e6e8ef;
+    --accent:#4f46e5; --accent-soft:#eef0fe; --ok:#16a34a; --ok-soft:#e8f6ee;
+    --ng:#dc2626; --ng-soft:#fdecec; --warn:#d97706; --warn-soft:#fdf3e5;
+    --shadow:0 6px 24px rgba(30,36,48,.08);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    line-height:1.7;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:720px;margin:0 auto;padding:24px 18px 80px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--shadow);padding:28px 26px}
+  h1{font-size:22px;margin:0 0 6px}
+  h2{font-size:18px;margin:0 0 14px}
+  .muted{color:var(--sub);font-size:14px}
+  .pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;
+    background:var(--accent-soft);color:var(--accent)}
+  .btn{appearance:none;border:0;border-radius:12px;background:var(--accent);color:#fff;
+    font-size:16px;font-weight:600;padding:13px 22px;cursor:pointer;transition:.15s;width:100%}
+  .btn:hover{filter:brightness(1.05)}
+  .btn.ghost{background:var(--accent-soft);color:var(--accent)}
+  .btn.sm{width:auto;font-size:14px;padding:9px 16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .choices{display:grid;gap:10px;margin-top:18px}
+  .choice{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:14px 16px;
+    text-align:left;font-size:16px;cursor:pointer;transition:.12s;display:flex;align-items:center;gap:12px}
+  .choice:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .choice .key{width:26px;height:26px;border-radius:7px;background:var(--bg);color:var(--sub);
+    display:grid;place-items:center;font-size:13px;font-weight:700;flex:0 0 auto}
+  .choice.correct{border-color:var(--ok);background:var(--ok-soft)}
+  .choice.wrong{border-color:var(--ng);background:var(--ng-soft)}
+  .choice.correct .key{background:var(--ok);color:#fff}
+  .choice.wrong .key{background:var(--ng);color:#fff}
+  .choice[disabled]{cursor:default}
+  .stem{font-size:19px;font-weight:600;margin:6px 0 2px;letter-spacing:.2px}
+  .stem .blank{color:var(--accent);border-bottom:2px dashed var(--accent);padding:0 18px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .gauge{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin:4px 0 2px}
+  .gauge > i{display:block;height:100%;background:linear-gradient(90deg,#818cf8,#4f46e5);border-radius:999px;transition:.4s}
+  .explain{margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--bg);font-size:14.5px}
+  .explain b{color:var(--accent)}
+  .levelmap{display:flex;gap:6px;margin:14px 0}
+  .levelmap > div{flex:1;text-align:center;font-size:11px;color:var(--sub);padding:8px 2px;border-radius:9px;
+    background:var(--bg);border:1px solid var(--line)}
+  .levelmap > div.achieved{background:var(--ok-soft);border-color:var(--ok);color:#13763a;font-weight:600}
+  .levelmap > div.zone{background:var(--warn-soft);border-color:var(--warn);color:#9a5a05;font-weight:600}
+  .levelmap > div.cur{outline:2px solid var(--accent);outline-offset:1px}
+  .bars{margin-top:8px}
+  .bar{margin:12px 0}
+  .bar .lab{display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px}
+  .bar .track{height:10px;background:var(--line);border-radius:999px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:999px;transition:.5s}
+  .tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px}
+  .tag.ok{background:var(--ok-soft);color:#13763a}
+  .tag.weak{background:var(--ng-soft);color:#b91c1c}
+  .tag.mid{background:var(--warn-soft);color:#9a5a05}
+  .summary{display:flex;gap:16px;align-items:center;padding:18px;border-radius:14px;
+    background:linear-gradient(135deg,#eef0fe,#f6f7fb);border:1px solid var(--line);margin-bottom:18px}
+  .summary .big{font-size:40px;font-weight:800;color:var(--accent);line-height:1}
+  .missed{margin-top:10px}
+  .missed .item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0}
+  .missed .q{font-weight:600}
+  .missed .ans{font-size:14px;margin-top:4px}
+  .missed .ans .x{color:var(--ng)}
+  .missed .ans .o{color:var(--ok)}
+  .leitner{display:flex;gap:10px;justify-content:center;margin:14px 0 4px}
+  .leitner .box{flex:1;text-align:center;padding:12px 4px;border-radius:12px;background:var(--bg);
+    border:1px solid var(--line)}
+  .leitner .box .n{font-size:24px;font-weight:800}
+  .leitner .box.b0 .n{color:var(--ng)} .leitner .box.b1 .n{color:var(--warn)} .leitner .box.b2 .n{color:var(--ok)}
+  .skill{display:grid;grid-template-columns:1fr auto auto auto;gap:10px;align-items:center;
+    padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin:6px 0}
+  .skill.weak{border-color:var(--ng);background:var(--ng-soft)}
+  .skill.mid{border-color:var(--warn)}
+  .skill .sname{font-weight:600;font-size:14.5px}
+  .skill .scat{font-size:11px}
+  .skill .sscore{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+  .say{margin-top:12px;padding:10px 12px;border-radius:10px;background:#fff;border:1px dashed var(--accent)}
+  .say-lab{font-size:11px;color:var(--sub);margin-bottom:4px}
+  .say-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .say-en{font-size:16px;font-weight:600;margin-right:6px}
+  .say-btn{appearance:none;border:1px solid var(--line);background:var(--accent-soft);color:var(--accent);
+    border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer}
+  .menu{display:grid;gap:10px;margin-top:20px}
+  .menu .sub{display:block;font-size:12px;font-weight:400;opacity:.85;margin-top:2px}
+  .passage{background:#fbfbfe;border:1px solid var(--line);border-radius:12px;padding:16px 18px;
+    font-size:16.5px;line-height:1.95;margin:10px 0 4px}
+  .passage p{margin:0 0 10px} .passage p:last-child{margin-bottom:0}
+  .rq{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+  .rq-q{font-weight:600;font-size:15px}
+  .rq .choices{margin-top:10px}
+  .rq .choice{font-size:15px;padding:11px 14px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
+  .chip{appearance:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;
+    font-size:13px;cursor:pointer;color:var(--ink)}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .gloss{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin-top:8px}
+  .gloss b{font-weight:600}
+  .stat{font-size:13px;color:var(--sub)}
+  .rate{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+  .mp-hud{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+  .mp-hud div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--sub)}
+  .mp-hud b{display:block;font-size:18px;color:var(--ink)}
+  .mp-next{margin-top:12px;font-size:14px;background:#fff8e6;border:1px solid #f3d48a;border-radius:10px;padding:10px 12px}
+  .mp-legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:10px;flex-wrap:wrap}
+  .mp-legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+  #mpSvg path.seg{cursor:pointer;transition:opacity .15s} #mpSvg path.seg:hover{opacity:.8}
+  #mpSvg path.sel{stroke:#111827;stroke-width:2.5}
+  @keyframes mpPop{0%{transform:scale(.25);opacity:0}70%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+  #mpSvg path.mp-new{animation:mpPop .9s cubic-bezier(.2,.8,.3,1.2) both;stroke:#f59e0b;stroke-width:3;transform-box:view-box}
+  .mp-badges{display:flex;flex-wrap:wrap;gap:8px}
+  .mp-badge{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;background:#fff}
+  .mp-badge.on{background:#fef3c7;border-color:#f59e0b;font-weight:600}
+  .mp-badge.fresh{box-shadow:0 0 0 3px #fde68a}
+  .mp-days{display:flex;gap:4px;margin-top:4px} .mp-days i{width:14px;height:14px;border-radius:4px;background:var(--line);display:inline-block}
+  .mp-days i.on{background:#16a34a}
+  .linkbtn{appearance:none;border:0;background:none;color:var(--sub);font-size:12px;text-decoration:underline;cursor:pointer}
+  .hidden{display:none}
+  .foot{text-align:center;margin-top:22px;color:var(--sub);font-size:12px}
+  .note{font-size:13px;color:var(--sub);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:14px}
+  ul.clean{margin:10px 0 0;padding-left:20px;font-size:14.5px} ul.clean li{margin:5px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== INTRO ===== -->
+  <section id="s-intro" class="card">
+    <span class="pill">プロトタイプ v1</span>
+    <h1 style="margin-top:12px">英語理解度 診断テスト</h1>
+    <p class="muted">日本の中学〜高校6年間の英文法を、少ない問題数であなたの「分かるところ／分からないところの境界」を見つけます。</p>
+    <ul class="clean">
+      <li><b>適応型（アダプティブ）</b>：正解したら難しく、間違えたら易しく。全員同じ問題は出しません。</li>
+      <li><b>二分探索で境界を発見</b>：真ん中の難しさから始め、上下に絞り込んで到達レベルを約10〜15問で特定。</li>
+      <li><b>読解と多読</b>：短い文章で読む力の弱点を見つけ、少しやさしい英文を毎日読んで英語に触れる量を増やします。</li>
+      <li><b>弱点の重点学習</b>：まず弱点スキルの英文を<b>聞いて意味をつかみ</b>、次に穴埋めで形を確かめます。間違えた文は正しい形で読み上げます。</li>
+    </ul>
+    <div class="note" id="bankNote">これは仕組みを体験するための試作です。問題は各レベル・分野のサンプル（計48問）。本番は CEFR-J Wordlist / English Grammar Profile で数百〜数千問に差し替える前提です。</div>
+    <div class="menu">
+      <button class="btn" onclick="startTest()">文法の診断をはじめる →<span class="sub">12〜15問・約10分。到達レベルと弱点スキルが分かります</span></button>
+      <button class="btn ghost" onclick="startReading()">読解の診断をはじめる →<span class="sub">短い文章3本・約10分。文章を読む力の弱点が分かります</span></button>
+      <button class="btn ghost" onclick="startMap()">英語の地図を見る →<span class="sub" id="mpIntroSub">わかったスキルに色がつき、中1から外へ広がっていきます</span></button>
+      <button class="btn ghost" onclick="startTadoku()">多読（1日1本）→<span class="sub">少しやさしい英文をたくさん読んで、英語に触れる量を増やします</span></button>
+    </div>
+    <div class="stat" id="tdStatsIntro" style="margin-top:12px"></div>
+    <details id="voiceBox" style="margin-top:14px">
+      <summary class="stat" style="cursor:pointer">🔊 読み上げの声の設定（音の終わりに「バツ」と鳴るときは、声を変えてみてください）</summary>
+      <div style="display:grid;gap:10px;margin-top:10px">
+        <label class="stat">声
+          <select id="voiceSel" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid var(--line);font-size:14px"></select>
+        </label>
+        <label class="stat">音量 <span id="volVal"></span>
+          <input type="range" id="volRange" min="0.3" max="1" step="0.05" style="width:100%">
+        </label>
+        <div class="row"><button class="btn ghost sm" onclick="speak('Hello! This is a test. How does my voice sound?')">試しに読む</button></div>
+        <div class="stat" id="voiceNote"></div>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===== TEST ===== -->
+  <section id="s-test" class="card hidden">
+    <div class="topbar">
+      <span class="pill" id="phaseLabel">境界さがし</span>
+      <span class="muted" id="qCount">1問目</span>
+    </div>
+    <div class="gauge"><i id="gaugeFill" style="width:50%"></i></div>
+    <div class="muted" id="gaugeText" style="font-size:12px;margin-bottom:18px">いまの推定レベルを探っています…</div>
+    <div class="stem" id="stem"></div>
+    <div class="muted" id="qmeta" style="font-size:12px;margin-top:6px"></div>
+    <div class="choices" id="choices"></div>
+    <div class="explain hidden" id="explain"></div>
+    <div id="nextWrap" class="hidden" style="margin-top:18px"><button class="btn" onclick="nextQuestion()">次へ →</button></div>
+  </section>
+
+  <!-- ===== RESULT ===== -->
+  <section id="s-result" class="card hidden">
+    <h1>診断結果</h1>
+    <div class="summary">
+      <div class="big" id="rLevel">A2</div>
+      <div>
+        <div style="font-weight:700" id="rHead"></div>
+        <div class="muted" id="rSub"></div>
+      </div>
+    </div>
+    <div class="levelmap" id="rMap"></div>
+    <h2 style="margin-top:22px">分野別の理解度</h2>
+    <div class="bars" id="rBars"></div>
+    <h2 style="margin-top:24px">弱点スキル（細かい項目別）</h2>
+    <div class="muted" id="rSkillNote" style="font-size:12px;margin-bottom:8px"></div>
+    <div id="rSkills"></div>
+    <h2 style="margin-top:24px">重点学習リスト（間違えた項目）</h2>
+    <div class="missed" id="rMissed"></div>
+    <div class="mp-next hidden" id="rMapNote" style="margin-top:20px"></div>
+    <div style="margin-top:22px" id="studyBtnWrap">
+      <button class="btn" onclick="startStudy()">弱点を重点学習する →</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost sm" onclick="startMap()">英語の地図を見る</button>
+      <button class="btn ghost sm" onclick="startReading()">読解の診断へ</button>
+      <button class="btn ghost sm" onclick="startTadoku()">多読をはじめる</button>
+      <button class="btn ghost sm" onclick="location.reload()">もう一度診断する</button>
+    </div>
+  </section>
+
+  <!-- ===== LISTEN ===== -->
+  <section id="s-listen" class="card hidden">
+    <div class="topbar">
+      <span class="pill">① 聞いて意味をつかむ</span>
+      <span class="muted" id="lsCount"></span>
+    </div>
+    <div id="lsSkill" style="font-weight:700;margin-bottom:4px"></div>
+    <div class="muted" style="font-size:12px;margin-bottom:14px">英文を聞いて、伝えている意味を選んでください。英文の文字は答えたあとに出ます。</div>
+    <div class="row" id="lsPlayRow" style="justify-content:center;margin:6px 0 4px">
+      <button class="btn sm" onclick="lsPlay()">🔊 もう一度聞く</button>
+      <button class="btn ghost sm" onclick="lsPlay(0.7)">🐢 ゆっくり</button>
+    </div>
+    <div class="note hidden" id="lsNoVoice">この環境では音声が出ないため、英文を文字で表示しています。</div>
+    <div class="stem hidden" id="lsText" style="text-align:center;margin-top:14px"></div>
+    <div class="choices" id="lsChoices"></div>
+    <div class="explain hidden" id="lsExplain"></div>
+    <div id="lsNextWrap" class="hidden" style="margin-top:18px"><button class="btn" onclick="listenNext()">次へ →</button></div>
+    <div style="margin-top:12px;text-align:center"><button class="btn ghost sm" onclick="listenFinish()">② 穴埋めの復習へ進む →</button></div>
+  </section>
+
+  <!-- ===== STUDY ===== -->
+  <section id="s-study" class="card hidden">
+    <div class="topbar">
+      <span class="pill">② 形を確かめる（間隔反復）</span>
+      <span class="muted" id="stCount"></span>
+    </div>
+    <div class="leitner">
+      <div class="box b0"><div class="n" id="lb0">0</div><div class="muted">要復習</div></div>
+      <div class="box b1"><div class="n" id="lb1">0</div><div class="muted">あと1回</div></div>
+      <div class="box b2"><div class="n" id="lb2">0</div><div class="muted">習得</div></div>
+    </div>
+    <div class="note hidden" id="stIntro" style="margin-bottom:12px"></div>
+    <div class="muted" style="font-size:12px;margin-bottom:12px">正解でひとつ先の箱へ、間違えると最初の箱に戻ります。全部「習得」になれば完了です。</div>
+    <div class="stem" id="stStem"></div>
+    <div class="choices" id="stChoices"></div>
+    <div class="explain hidden" id="stExplain"></div>
+    <div id="stNextWrap" class="hidden" style="margin-top:18px"><button class="btn" onclick="studyNext()">次へ →</button></div>
+  </section>
+
+  <!-- ===== STUDY DONE ===== -->
+  <section id="s-done" class="card hidden">
+    <h1>重点学習が完了しました 🎉</h1>
+    <p class="muted">弱点スキルを聞いて意味をつかみ、間違えていた項目をすべて「習得」まで持っていきました。本番では、ここで習得した項目も日をあけて（間隔反復で）再出題し、長期記憶への定着を確認します。</p>
+    <div class="row" style="margin-top:18px">
+      <button class="btn sm" onclick="startMap()">英語の地図を見る →</button>
+      <button class="btn ghost sm" onclick="showResult()">← 結果にもどる</button>
+      <button class="btn ghost sm" onclick="startTadoku()">多読をはじめる</button>
+    </div>
+  </section>
+
+  <!-- ===== MAP (英語の地図) ===== -->
+  <section id="s-map" class="card hidden">
+    <div class="topbar"><span class="pill">英語の地図</span><span class="stat" id="mpStreak"></span></div>
+    <div class="muted" style="font-size:13px">真ん中が中1、外の輪ほど高3。9つの分野が扇に分かれています。わかったスキルに色がつき、中心から外へ広がっていきます。</div>
+    <div class="mp-hud" id="mpHud"></div>
+    <svg id="mpSvg" viewBox="-50 -20 660 600" width="100%" style="max-width:620px;display:block;margin:0 auto"></svg>
+    <div class="mp-legend">
+      <span><i style="background:#4f46e5"></i>わかった（色は分野ごと）</span><span><i style="background:#c7c9f5"></i>練習中</span>
+      <span><i style="background:#dfe2ea"></i>まだ</span><span><i style="background:#fff;box-shadow:0 0 0 2px #f59e0b"></i>今回塗れた</span>
+    </div>
+    <div class="note" id="mpInfo" style="margin-top:12px">扇の一つに触れると、そのスキルの名前と状態が出ます。</div>
+    <div class="mp-next" id="mpNext"></div>
+    <h2 style="margin-top:22px">バッジ</h2>
+    <div class="mp-badges" id="mpBadges"></div>
+    <div class="row" style="margin-top:20px">
+      <button class="btn sm" onclick="startTest()">文法の診断で地図を広げる →</button>
+      <button class="btn ghost sm" onclick="show('s-intro');mapIntroRender()">最初の画面へ</button>
+    </div>
+    <div style="margin-top:16px"><button class="linkbtn" onclick="mapReset()">地図の記録を消す</button></div>
+  </section>
+
+  <!-- ===== READING (読解の診断) ===== -->
+  <section id="s-reading" class="card hidden">
+    <div class="topbar">
+      <span class="pill">読解の診断</span>
+      <span class="muted" id="rdCount"></span>
+    </div>
+    <div class="stat" id="rdMeta"></div>
+    <h2 id="rdTitle" style="margin:6px 0 0"></h2>
+    <div class="passage" id="rdText"></div>
+    <div class="row" id="rdSpeakRow"><button class="say-btn" onclick="rdSpeak()">🔊 本文を読み上げ</button><button class="say-btn" onclick="stopSpeak()">■ 止める</button></div>
+    <div class="muted" style="font-size:12px;margin-top:10px">本文を読んで、下の問いに答えてください。本文はいつでも見返せます。</div>
+    <div id="rdQs"></div>
+    <div id="rdNextWrap" class="hidden" style="margin-top:20px"><button class="btn" id="rdNextBtn" onclick="readingNext()">次の文章へ →</button></div>
+  </section>
+
+  <!-- ===== READING RESULT ===== -->
+  <section id="s-rresult" class="card hidden">
+    <h1>読解の診断結果</h1>
+    <div class="summary">
+      <div class="big" id="rrLevel">—</div>
+      <div><div style="font-weight:700" id="rrHead"></div><div class="muted" id="rrSub"></div></div>
+    </div>
+    <div class="note hidden" id="rrCompare"></div>
+    <h2 style="margin-top:22px">読む力の種類別</h2>
+    <div class="bars" id="rrTypes"></div>
+    <h2 style="margin-top:24px">つまずきの原因の見立て</h2>
+    <div id="rrCauses"></div>
+    <h2 style="margin-top:24px">読んだ文章</h2>
+    <div id="rrPassages"></div>
+    <div class="row" style="margin-top:20px">
+      <button class="btn sm" onclick="startTadoku()">多読をはじめる →</button>
+      <button class="btn ghost sm" onclick="show('s-intro')">最初の画面へ</button>
+    </div>
+  </section>
+
+  <!-- ===== TADOKU (多読) ===== -->
+  <section id="s-tadoku" class="card hidden">
+    <div class="topbar">
+      <span class="pill">多読（1日1本）</span>
+      <span class="stat" id="tdStats"></span>
+    </div>
+    <div class="stat">文章のレベル（★＝おすすめ）</div>
+    <div class="chips" id="tdChips"></div>
+    <div class="stat" id="tdMeta"></div>
+    <h2 id="tdTitle" style="margin:6px 0 0"></h2>
+    <div class="note hidden" id="tdNote"></div>
+    <div class="passage" id="tdText"></div>
+    <div class="row" style="margin-top:4px">
+      <button class="say-btn" onclick="tdSpeak()">🔊 全文を読み上げ</button>
+      <button class="say-btn" onclick="stopSpeak()">■ 止める</button>
+      <button class="say-btn" onclick="tdToggleGloss()">📖 語句のヒント</button>
+    </div>
+    <div class="gloss hidden" id="tdGloss"></div>
+    <div id="tdDoneWrap" style="margin-top:18px"><button class="btn" onclick="tdFinishReading()">読み終わった</button></div>
+    <div id="tdAfter" class="hidden">
+      <div class="note" id="tdSpeed" style="margin-top:16px"></div>
+      <div id="tdQs"></div>
+      <div id="tdRateWrap" class="hidden" style="margin-top:20px">
+        <div style="font-weight:600">この文章はどうでしたか？</div>
+        <div class="rate">
+          <button class="btn ghost sm" onclick="tdRate('easy')">やさしかった</button>
+          <button class="btn ghost sm" onclick="tdRate('ok')">ちょうどいい</button>
+          <button class="btn ghost sm" onclick="tdRate('hard')">むずかしかった</button>
+        </div>
+      </div>
+      <div id="tdNextWrap" class="hidden" style="margin-top:16px">
+        <div class="note" id="tdNextMsg"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sm" onclick="tdServe()">次の文章を読む →</button>
+          <button class="btn ghost sm" onclick="show('s-intro');tdStatsRender()">最初の画面へ</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot">英語理解度診断プロトタイプ · 適応型診断＋間隔反復 · ローカルで動作</div>
+</div>
+
+<script src="data.js"></script>
+<script>
+/* ============ 問題バンク（レベル1〜6 × 分野タグ） ============ */
+const LEVELS = {
+  1:{grade:'中1', cefr:'A1'},
+  2:{grade:'中2', cefr:'A1–A2'},
+  3:{grade:'中3', cefr:'A2'},
+  4:{grade:'高1', cefr:'A2–B1'},
+  5:{grade:'高2', cefr:'B1'},
+  6:{grade:'高3', cefr:'B1–B2'}
+};
+const CATS = ['時制','助動詞','準動詞','比較','受動態・完了','関係詞','仮定法','文型・疑問','語彙'];
+
+
+
+const SEED_BANK = [
+  // L1
+  {id:'L1a',lv:1,cat:'時制',q:'I ___ from Japan.',ch:['am','is','are','be'],a:0,exp:'主語 I には be動詞 <b>am</b>。'},
+  {id:'L1b',lv:1,cat:'時制',q:'He ___ soccer every day.',ch:['play','plays','playing','to play'],a:1,exp:'三人称単数・現在は動詞に <b>-s</b>。'},
+  {id:'L1c',lv:1,cat:'時制',q:'Look! The baby ___ now.',ch:['sleeps','is sleeping','slept','sleep'],a:1,exp:'now があるので現在進行形 <b>is + 〜ing</b>。'},
+  {id:'L1d',lv:1,cat:'助動詞',q:'She can ___ very fast.',ch:['run','runs','running','ran'],a:0,exp:'助動詞 can の後は<b>動詞の原形</b>。'},
+  {id:'L1e',lv:1,cat:'文型・疑問',q:'___ is your name?',ch:['What','Who','Where','When'],a:0,exp:'名前をたずねるので <b>What</b>。'},
+  {id:'L1f',lv:1,cat:'語彙',q:'The opposite of "big" is ___.',ch:['small','tall','long','high'],a:0,exp:'big（大きい）の反対は <b>small</b>（小さい）。'},
+  {id:'L1g',lv:1,cat:'文型・疑問',q:'This is Tom. ___ is my friend.',ch:['He','His','Him','She'],a:0,exp:'主語になる代名詞は <b>He</b>。'},
+  {id:'L1h',lv:1,cat:'時制',q:'They ___ students.',ch:['is','am','are','be'],a:2,exp:'主語が複数 They なので <b>are</b>。'},
+
+  // L2
+  {id:'L2a',lv:2,cat:'時制',q:'I ___ to the park yesterday.',ch:['go','went','gone','going'],a:1,exp:'yesterday なので過去形 <b>went</b>。'},
+  {id:'L2b',lv:2,cat:'時制',q:'It ___ rain tomorrow.',ch:['will','is','was','does'],a:0,exp:'未来は <b>will + 原形</b>。'},
+  {id:'L2c',lv:2,cat:'助動詞',q:'You ___ be quiet in the library.',ch:['must','does','are','to'],a:0,exp:'「〜しなければならない」は <b>must + 原形</b>。'},
+  {id:'L2d',lv:2,cat:'準動詞',q:'I want ___ English hard.',ch:['study','to study','studying','studied'],a:1,exp:'<b>want to + 原形</b>（〜したい）。'},
+  {id:'L2e',lv:2,cat:'準動詞',q:'He is good at ___.',ch:['swim','to swim','swimming','swam'],a:2,exp:'前置詞 at の後は動名詞 <b>〜ing</b>。'},
+  {id:'L2f',lv:2,cat:'比較',q:'Tom is ___ than Ken.',ch:['tall','taller','tallest','most tall'],a:1,exp:'than があるので比較級 <b>taller</b>。'},
+  {id:'L2g',lv:2,cat:'比較',q:'Mt. Fuji is the ___ mountain in Japan.',ch:['high','higher','highest','most high'],a:2,exp:'the + 最上級 <b>highest</b>。'},
+  {id:'L2h',lv:2,cat:'文型・疑問',q:'My father gave ___.',ch:['me a watch','a watch me','to me a watch','watch me a'],a:0,exp:'give + 人 + 物（SVOO）＝ <b>me a watch</b>。'},
+  {id:'L2i',lv:2,cat:'語彙',q:'The opposite of "expensive" is ___.',ch:['cheap','rich','large','heavy'],a:0,exp:'expensive（高価な）の反対は <b>cheap</b>（安い）。'},
+
+  // L3
+  {id:'L3a',lv:3,cat:'受動態・完了',q:'This book ___ by many people.',ch:['reads','is read','read','is reading'],a:1,exp:'受動態 <b>be + 過去分詞</b>。read の過去分詞は read。'},
+  {id:'L3b',lv:3,cat:'受動態・完了',q:'I have already ___ my homework.',ch:['finish','finished','finishing','to finish'],a:1,exp:'現在完了 <b>have + 過去分詞</b>。'},
+  {id:'L3c',lv:3,cat:'受動態・完了',q:'She ___ for two hours.',ch:['studies','studied','has been studying','is study'],a:2,exp:'現在完了進行形 <b>has been + 〜ing</b>（2020年から中学で学習）。'},
+  {id:'L3d',lv:3,cat:'関係詞',q:'I have a friend ___ lives in Osaka.',ch:['who','which','whose','what'],a:0,exp:'人が先行詞・主格の関係代名詞 <b>who</b>。'},
+  {id:'L3e',lv:3,cat:'関係詞',q:'The movie ___ I watched was great.',ch:['who','which','whose','what'],a:1,exp:'物が先行詞・目的格は <b>which</b>（that も可）。'},
+  {id:'L3f',lv:3,cat:'準動詞',q:'The boy ___ over there is my brother.',ch:['stand','standing','stood','stands'],a:1,exp:'現在分詞 <b>standing</b> が名詞を後ろから修飾。'},
+  {id:'L3g',lv:3,cat:'助動詞',q:'My mother let me ___ TV.',ch:['watch','to watch','watching','watched'],a:0,exp:'let + 人 + <b>原形</b>（原形不定詞・2020年から中学）。'},
+  {id:'L3h',lv:3,cat:'仮定法',q:'I wish I ___ a bird.',ch:['am','was','were','be'],a:2,exp:'I wish + 仮定法過去。be動詞は <b>were</b>（2020年から中学）。'},
+
+  // L4
+  {id:'L4a',lv:4,cat:'受動態・完了',q:'When I arrived, the train had already ___.',ch:['leave','left','leaving','leaves'],a:1,exp:'過去完了 <b>had + 過去分詞</b> left。'},
+  {id:'L4b',lv:4,cat:'準動詞',q:'___ in simple English, the book is easy to read.',ch:['Writing','Written','Write','To write'],a:1,exp:'分詞構文・受け身の意味なので過去分詞 <b>Written</b>。'},
+  {id:'L4c',lv:4,cat:'関係詞',q:'This is the house ___ I was born.',ch:['where','which','who','what'],a:0,exp:'場所を表す関係副詞 <b>where</b>。'},
+  {id:'L4d',lv:4,cat:'仮定法',q:'If I ___ rich, I would travel the world.',ch:['am','was','were','be'],a:2,exp:'仮定法過去。if節の be動詞は <b>were</b>。'},
+  {id:'L4e',lv:4,cat:'比較',q:'The more you practice, the ___ you become.',ch:['good','well','better','best'],a:2,exp:'the+比較級, the+比較級。good の比較級 <b>better</b>。'},
+  {id:'L4f',lv:4,cat:'助動詞',q:'He ___ have forgotten the meeting.',ch:['must','does','will','is'],a:0,exp:'<b>must have + 過去分詞</b>「〜したにちがいない」。'},
+  {id:'L4g',lv:4,cat:'文型・疑問',q:'Do you know where ___?',ch:['does he live','he lives','lives he','he does live'],a:1,exp:'間接疑問は〈疑問詞 + 主語 + 動詞〉＝ <b>he lives</b>。'},
+  {id:'L4h',lv:4,cat:'語彙',q:'"Although" is closest in meaning to ___.',ch:['because','though','so','therefore'],a:1,exp:'although ≒ <b>though</b>（〜だけれども）。'},
+
+  // L5
+  {id:'L5a',lv:5,cat:'仮定法',q:'If I had studied harder, I ___ passed.',ch:['would','would have','will have','had'],a:1,exp:'仮定法過去完了 <b>would have + 過去分詞</b>。'},
+  {id:'L5b',lv:5,cat:'関係詞',q:'___ he said was true.',ch:['That','What','Which','Who'],a:1,exp:'関係代名詞 <b>what</b>（〜すること／もの）。'},
+  {id:'L5c',lv:5,cat:'文型・疑問',q:'It was yesterday ___ I met her.',ch:['that','which','when','what'],a:0,exp:'強調構文 <b>It is 〜 that …</b>。'},
+  {id:'L5d',lv:5,cat:'時制',q:'He said that he ___ tired.',ch:['is','was','be','been'],a:1,exp:'時制の一致で過去 <b>was</b>。'},
+  {id:'L5e',lv:5,cat:'準動詞',q:'She seems to ___ the book already.',ch:['read','to read','have read','reading'],a:2,exp:'完了不定詞 <b>to have + 過去分詞</b>（本動詞より前の時）。'},
+  {id:'L5f',lv:5,cat:'関係詞',q:'My brother, ___ lives in Tokyo, is a doctor.',ch:['who','which','that','whom'],a:0,exp:'非制限用法（コンマ）でも人は <b>who</b>。that は不可。'},
+  {id:'L5g',lv:5,cat:'語彙',q:'"Significant" most nearly means ___.',ch:['important','small','funny','quiet'],a:0,exp:'significant ≒ <b>important</b>（重要な）。'},
+
+  // L6
+  {id:'L6a',lv:6,cat:'時制',q:'Never ___ I seen such a beautiful sight.',ch:['have','had','did','was'],a:0,exp:'否定語が文頭→倒置。現在完了の <b>have</b> が前へ。'},
+  {id:'L6b',lv:6,cat:'仮定法',q:'___ I known earlier, I would have come.',ch:['If','Had','Have','Did'],a:1,exp:'仮定法過去完了の if 省略倒置 <b>Had I known …</b>。'},
+  {id:'L6c',lv:6,cat:'関係詞',q:'You can invite ___ you like.',ch:['whoever','however','wherever','whenever'],a:0,exp:'複合関係代名詞 <b>whoever</b>（〜する人は誰でも）。'},
+  {id:'L6d',lv:6,cat:'文型・疑問',q:'This medicine will ___ you feel better.',ch:['make','makes','making','to make'],a:0,exp:'使役動詞 <b>make + 人 + 原形</b>。'},
+  {id:'L6e',lv:6,cat:'助動詞',q:'I am sorry. I ___ told you earlier.',ch:['should','should have','must','will'],a:1,exp:'<b>should have + 過去分詞</b>「〜すべきだった（のにしなかった）」。'},
+  {id:'L6f',lv:6,cat:'準動詞',q:'He is said ___ very rich in his youth.',ch:['to be','to have been','being','been'],a:1,exp:'過去の内容なので完了不定詞 <b>to have been</b>。'},
+  {id:'L6g',lv:6,cat:'語彙',q:'"Inevitable" most nearly means ___.',ch:['avoidable','unavoidable','unusual','optional'],a:1,exp:'inevitable ≒ <b>unavoidable</b>（避けられない）。'},
+  {id:'L6h',lv:6,cat:'比較',q:'No sooner had he arrived ___ it began to rain.',ch:['when','than','then','that'],a:1,exp:'<b>No sooner … than 〜</b>「〜するとすぐに」。'}
+];
+
+/* bank.json があれば読み込んで差し替え。無ければ同梱の SEED_BANK で動く */
+let BANK = SEED_BANK;
+async function loadData(key){
+  if(window.ED_DATA && Array.isArray(window.ED_DATA[key])) return window.ED_DATA[key];
+  const r = await fetch(key+'.json', {cache:'no-store'});
+  return r.ok ? await r.json() : null;
+}
+const bankReady = (async function loadBank(){
+  try{
+    {
+      const d = await loadData('bank');
+      if(Array.isArray(d) && d.length){
+        BANK.length = 0;
+        d.forEach(x=>BANK.push({
+          id:   x.id,
+          lv:   (x.level!==undefined? x.level : x.lv),
+          cat:  (x.category!==undefined? x.category : x.cat),
+          skill:(x.skill!==undefined? x.skill : (x.cat||x.category||'')),
+          cefr: x.cefr,
+          q:    (x.stem!==undefined? x.stem : x.q),
+          ch:   (x.choices!==undefined? x.choices : x.ch),
+          a:    (x.answer!==undefined? x.answer : x.a),
+          exp:  (x.explain!==undefined? x.explain : x.exp)
+        }));
+        const n = document.getElementById('bankNote');
+        if(n) n.textContent = '問題バンク：' + BANK.length + '問を読み込み済み（本番データ）。本番は CEFR-J / English Grammar Profile で数千問まで拡張します。';
+      }
+    }
+  }catch(e){ /* file:// 直開きなどでは同梱の48問で動作します */ }
+})();
+
+/* 聞いて意味を選ぶ問題（listen.json）。無ければ①を飛ばして②の穴埋め復習から始める */
+let LISTEN = [];
+const listenReady = (async function loadListen(){
+  try{
+    const d = await loadData('listen'); if(Array.isArray(d)) LISTEN = d;
+  }catch(e){}
+})();
+
+/* ============ 状態 ============ */
+let S = {};
+function reset(){
+  S = {
+    lo:1, hi:6, achieved:0, phase:'A',
+    blockLevel:3, blockAsked:0, blockCorrect:0,
+    used:new Set(), seenCat:{}, answered:[], qn:0,
+    current:null, scanQueue:null
+  };
+}
+
+/* ============ 画面切替 ============ */
+function show(id){
+  if(typeof CAN_SPEAK!=='undefined' && CAN_SPEAK) speechSynthesis.cancel();
+  ['s-intro','s-test','s-result','s-listen','s-study','s-done','s-reading','s-rresult','s-tadoku','s-map'].forEach(x=>{
+    document.getElementById(x).classList.toggle('hidden', x!==id);
+  });
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+/* ============ 読み上げ（ブラウザ内蔵の Web Speech API） ============ */
+const CAN_SPEAK = typeof window!=='undefined' && ('speechSynthesis' in window) && typeof SpeechSynthesisUtterance!=='undefined';
+let EN_VOICE = null;
+let VOICE_VOL = 0.9;
+function pickVoice(){
+  if(!CAN_SPEAK) return;
+  const vs = speechSynthesis.getVoices();
+  let saved=null, vol=null;
+  try{ saved=localStorage.getItem('ed_voice'); vol=localStorage.getItem('ed_volume'); }catch(e){}
+  if(vol) VOICE_VOL = Number(vol);
+  EN_VOICE = (saved && vs.find(v=>v.name===saved))
+          || vs.find(v=>/^en-US/i.test(v.lang) && /Samantha|Google US English|Alex/i.test(v.name))
+          || vs.find(v=>/^en-US/i.test(v.lang)) || vs.find(v=>/^en/i.test(v.lang)) || null;
+  renderVoiceSettings(vs);
+}
+function renderVoiceSettings(vs){
+  const sel=document.getElementById('voiceSel'); if(!sel) return;
+  // Mac の効果音的な声（Bad News・Boing など）は学習に向かないので外す
+  const NOVELTY=/^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Junior|Ralph|Fred|Kathy)\b/i;
+  const JA_NOVELTY=/^[\u3040-\u30FF\u4E00-\u9FFF]+$/;   // 日本語名の効果音的な声（オルガン・ささやき声など）
+  const en=vs.filter(v=>/^en/i.test(v.lang) && !NOVELTY.test(v.name) && !JA_NOVELTY.test(v.name))
+             .sort((a,b)=>(/^en-US/i.test(b.lang)-/^en-US/i.test(a.lang)) || a.name.localeCompare(b.name));
+  sel.innerHTML=en.map(v=>`<option value="${esc(v.name)}"${EN_VOICE&&v.name===EN_VOICE.name?' selected':''}>${esc(v.name.replace(/\s*\(.*\)\s*$/,''))}（${esc(v.lang)}${v.localService?'':'・ネット'}）</option>`).join('');
+  sel.onchange=()=>{ EN_VOICE=en.find(v=>v.name===sel.value)||EN_VOICE; try{localStorage.setItem('ed_voice',sel.value);}catch(e){} voiceNoteRender(); speak('Hello! This is a test.'); };
+  const r=document.getElementById('volRange'); r.value=VOICE_VOL;
+  const show=()=>document.getElementById('volVal').textContent=Math.round(VOICE_VOL*100)+'%';
+  r.oninput=()=>{ VOICE_VOL=Number(r.value); try{localStorage.setItem('ed_volume',r.value);}catch(e){} show(); };
+  show(); voiceNoteRender();
+}
+function voiceNoteRender(){
+  const n=document.getElementById('voiceNote'); if(!n||!EN_VOICE) return;
+  n.textContent = EN_VOICE.localService
+    ? 'この声はパソコンの中で作る声です。'
+    : 'この声はネット経由の声です。長い文章では途中で止まることがあります。';
+}
+if(CAN_SPEAK){ pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+// Safari は音を出し終えると Mac の音の出力を止め、その瞬間に「ブツ」と鳴る。
+// 無音の音声をくり返し再生しておき、出力を止めさせない（Safari だけ。ほかのブラウザでは起きないので何もしない）。
+// 音量ほぼ0の音を合成する方法は Safari では「鳴っていない」とみなされ効かなかったため、無音ファイルを使う。
+const IS_SAFARI = typeof navigator!=='undefined' && /^((?!chrome|chromium|crios|android|edg).)*safari/i.test(navigator.userAgent);
+const SILENCE_URI = 'data:audio/wav;base64,UklGRmisAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YUSsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';   // テストページと同じ 1秒・22,050Hz の無音
+let SILENT_LOOP = null;
+function keepAudioAlive(){
+  if(!IS_SAFARI || document.hidden) return;
+  try{
+    if(!SILENT_LOOP){ SILENT_LOOP = new Audio(SILENCE_URI); SILENT_LOOP.loop = true; }
+    if(SILENT_LOOP.paused) SILENT_LOOP.play().catch(()=>{});
+  }catch(e){}
+}
+if(IS_SAFARI && typeof document!=='undefined'){
+  // ブラウザの決まりで、再生は操作（クリック・キー）のときにしか始められない。最初の操作で始める
+  ['pointerdown','keydown','touchstart'].forEach(ev=>document.addEventListener(ev, keepAudioAlive, {passive:true}));
+  // 別のタブに切り替えたら止める（電池を使わないように）
+  document.addEventListener('visibilitychange', ()=>{ if(!SILENT_LOOP) return; if(document.hidden) SILENT_LOOP.pause(); });
+}
+function speak(text, rate){
+  if(!CAN_SPEAK || !text) return;
+  keepAudioAlive();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = (EN_VOICE && EN_VOICE.lang) || 'en-US'; if(EN_VOICE) u.voice = EN_VOICE; u.rate = rate || 0.9; u.volume = VOICE_VOL;
+  speechSynthesis.speak(u);
+}
+function fullSentence(q){ return q.q.replace('___', q.ch[q.a]); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+// 正しい文を丸ごと表示し、読み上げボタンを付ける
+function sayBlock(text, label){
+  const t = esc(text);
+  const btns = CAN_SPEAK ? `<button class="say-btn" data-t="${t}" onclick="speak(this.dataset.t)">🔊 もう一度</button>`+
+                           `<button class="say-btn" data-t="${t}" onclick="speak(this.dataset.t,0.7)">🐢 ゆっくり</button>` : '';
+  return `<div class="say"><div class="say-lab">${label||'正しい文'}</div><div class="say-row"><span class="say-en">${t}</span>${btns}</div></div>`;
+}
+
+/* ============ 出題エンジン ============ */
+function pickForLevel(level, n){
+  const pool = shuffle(BANK.filter(q=>q.lv===level && !S.used.has(q.id)));
+  const out=[], usedCats=new Set();
+  for(const q of pool){ if(out.length>=n) break; if(!usedCats.has(q.cat)){out.push(q);usedCats.add(q.cat);} }
+  for(const q of pool){ if(out.length>=n) break; if(!out.includes(q)) out.push(q); }
+  return out;
+}
+function pickForCategory(cat, maxLevel){
+  let pool = BANK.filter(q=>q.cat===cat && !S.used.has(q.id) && q.lv<=Math.max(1,maxLevel));
+  if(!pool.length) pool = BANK.filter(q=>q.cat===cat && !S.used.has(q.id));
+  if(!pool.length) return null;
+  pool.sort((a,b)=>b.lv-a.lv); // 境界に近い（＝難しめ）を優先
+  return pool[0];
+}
+
+async function startTest(){ await bankReady; reset(); show('s-test'); beginBlock(3); }
+
+// 境界さがし（二分探索）: あるレベルで3問ブロックを出す
+let blockBuffer=[];
+function beginBlock(mid){
+  S.blockLevel = mid; S.blockAsked=0; S.blockCorrect=0;
+  blockBuffer = pickForLevel(mid, 3);
+  if(blockBuffer.length===0){ finishPhaseA(); return; }
+  serveNext();
+}
+function serveNext(){
+  if(S.phase==='A'){
+    if(S.blockAsked>=blockBuffer.length){ // ブロック終了→判定
+      const pass = S.blockCorrect >= Math.ceil(blockBuffer.length*0.6);
+      if(pass){ S.achieved=Math.max(S.achieved,S.blockLevel); S.lo=S.blockLevel+1; }
+      else { S.hi=S.blockLevel-1; }
+      if(S.lo<=S.hi){ beginBlock(Math.floor((S.lo+S.hi)/2)); return; }
+      finishPhaseA(); return;
+    }
+    render(blockBuffer[S.blockAsked]);
+  } else { // phase B: 分野スキャン → 境界の確認（12〜15問で終了）
+    const next = pickPhaseB();
+    if(!next){ finishTest(); return; }
+    render(next);
+  }
+}
+const MIN_Q = 12, MAX_Q = 15;   // 診断の長さ：最低12問・最大15問
+function finishPhaseA(){
+  S.phase='B'; S.checkTurn=0;
+  serveNext();
+}
+// 境界レベルの問題を、まだ少ししか出ていない分野から選ぶ
+function pickAtLevel(level){
+  const asked=c=>(S.seenCat[c]?S.seenCat[c].t:0);
+  const pool=shuffle(BANK.filter(q=>q.lv===level && !S.used.has(q.id)));
+  if(!pool.length) return null;
+  pool.sort((a,b)=>asked(a.cat)-asked(b.cat));
+  return pool[0];
+}
+function pickPhaseB(){
+  if(S.qn>=MAX_Q) return null;
+  const lv=S.achieved||1;
+  // ①まだ出ていない分野を、到達レベル付近で1問ずつ
+  for(const c of CATS){
+    if(!S.seenCat[c]){ const item=pickForCategory(c, lv); if(item){ S.bStep='scan'; return item; } }
+  }
+  // ②最低問題数に届くまで、境界の前後（一つ上＝学習ゾーン／到達レベル）を交互に確認
+  if(S.qn<MIN_Q){
+    const levels=[];
+    if(lv+1<=6) levels.push(lv+1);
+    levels.push(lv);
+    for(let i=0;i<levels.length;i++){
+      const L=levels[(S.checkTurn+i)%levels.length];
+      const item=pickAtLevel(L);
+      if(item){ S.checkTurn++; S.bStep='check'; return item; }
+    }
+  }
+  return null;
+}
+
+function render(q){
+  S.current=q; S.used.add(q.id); S.qn++;
+  document.getElementById('phaseLabel').textContent = S.phase==='A' ? '境界さがし（二分探索）' : (S.bStep==='check' ? '境界の確認' : '分野スキャン');
+  document.getElementById('qCount').textContent = S.qn+'問目 / 最大'+MAX_Q+'問';
+  // ゲージ：推定レンジの中心
+  const center = S.phase==='A' ? (S.lo+S.hi)/2 : (S.achieved||1);
+  document.getElementById('gaugeFill').style.width = Math.round((center-0.5)/6*100)+'%';
+  document.getElementById('gaugeText').textContent =
+    S.phase==='A' ? `推定レンジ: ${LEVELS[S.lo].grade}〜${LEVELS[S.hi].grade} 付近をしぼり込み中`
+                  : `到達レベル ${LEVELS[S.achieved||1].grade} 付近で確認中（全${MIN_Q}〜${MAX_Q}問）`;
+  document.getElementById('stem').innerHTML = q.q.replace('___','<span class="blank">?</span>');
+  document.getElementById('qmeta').textContent = `分野: ${q.cat}`;
+  const box=document.getElementById('choices'); box.innerHTML='';
+  const order = shuffle(q.ch.map((t,i)=>({t,i})));
+  order.forEach((o,idx)=>{
+    const b=document.createElement('button');
+    b.className='choice';
+    b.innerHTML=`<span class="key">${'ABCD'[idx]}</span><span>${o.t}</span>`;
+    b.onclick=()=>answer(q,o.i,b);
+    box.appendChild(b);
+  });
+  document.getElementById('explain').classList.add('hidden');
+  document.getElementById('nextWrap').classList.add('hidden');
+}
+function answer(q,picked,btn){
+  const correct = picked===q.a;
+  [...document.getElementById('choices').children].forEach((el,idx)=>{
+    el.setAttribute('disabled','');
+    el.onclick=null;
+    const label=el.querySelector('span:last-child').textContent;
+    if(label===q.ch[q.a]) el.classList.add('correct');
+  });
+  if(!correct) btn.classList.add('wrong');
+  // 記録
+  S.seenCat[q.cat]=S.seenCat[q.cat]||{c:0,t:0};
+  S.seenCat[q.cat].t++; if(correct)S.seenCat[q.cat].c++;
+  S.answered.push({q, picked, correct});
+  mapMark(q.skill||q.cat, correct?'known':'learning', correct?'診断で正解':'診断で不正解'); mapActive();
+  if(S.phase==='A'){ S.blockAsked++; if(correct)S.blockCorrect++; }
+  const ex=document.getElementById('explain');
+  ex.innerHTML = (correct?'✅ 正解。':'❌ 不正解。 ')+q.exp + (correct?'':sayBlock(fullSentence(q)));
+  ex.classList.remove('hidden');
+  document.getElementById('nextWrap').classList.remove('hidden');
+  if(!correct) speak(fullSentence(q));
+}
+function nextQuestion(){ serveNext(); }
+function finishTest(){ computeResult(); showResult(); }
+
+/* ============ 結果 ============ */
+function computeResult(){
+  const lv = S.achieved;
+  S.result = { level:lv };
+  try{ mapClearUpTo(lv); }catch(e){}
+  try{ localStorage.setItem('ed_gram_level', String(lv||0)); }catch(e){}
+}
+function showResult(){
+  show('s-result');
+  try{ const n=(mapLoad().fresh||[]).length, rn=document.getElementById('rMapNote');
+    rn.innerHTML = n ? `🗺️ ${S.achieved?LEVELS[S.achieved].grade+'までクリアしたので、':''}英語の地図に新しく <b>${n}マス</b> 色がつきました。　<button class="btn sm" style="width:auto" onclick="startMap()">地図で見る →</button>` : '';
+    rn.classList.toggle('hidden', !n); }catch(e){}
+  const lv=S.achieved;
+  const meta = lv>=1?LEVELS[lv]:{grade:'—',cefr:'Pre-A1'};
+  const next = lv<6?LEVELS[lv+1]:null;
+  document.getElementById('rLevel').textContent = meta.cefr;
+  document.getElementById('rHead').textContent =
+    lv>=1 ? `${meta.grade}レベル（CEFR ${meta.cefr}）まで安定して理解できています` : '中1レベルの土台から固めるのがおすすめです';
+  document.getElementById('rSub').textContent =
+    next ? `次の学習ゾーンは ${next.grade}（CEFR ${next.cefr}）。ここを重点的に伸ばすのが近道です。`
+         : '高校卒業レベルまで到達。応用・運用の精度を高める段階です。';
+  // レベルマップ
+  const map=document.getElementById('rMap'); map.innerHTML='';
+  for(let i=1;i<=6;i++){
+    const d=document.createElement('div');
+    d.innerHTML=`${LEVELS[i].grade}<br>${LEVELS[i].cefr}`;
+    if(i<=lv) d.classList.add('achieved');
+    if(i===lv+1) d.classList.add('zone');
+    map.appendChild(d);
+  }
+  // 分野バー
+  const bars=document.getElementById('rBars'); bars.innerHTML='';
+  CATS.forEach(c=>{
+    const s=S.seenCat[c]; if(!s||s.t===0) return;
+    const rate=s.c/s.t; const pct=Math.round(rate*100);
+    let cls='mid',tag='もう少し',col='var(--warn)';
+    if(rate>=0.75){cls='ok';tag='得意';col='var(--ok)';}
+    else if(rate<0.5){cls='weak';tag='弱点';col='var(--ng)';}
+    const el=document.createElement('div'); el.className='bar';
+    el.innerHTML=`<div class="lab"><span>${c} <span class="muted">(${s.c}/${s.t})</span></span>
+      <span class="tag ${cls}">${tag}</span></div>
+      <div class="track"><div class="fill" style="width:${pct}%;background:${col}"></div></div>`;
+    bars.appendChild(el);
+  });
+  // 弱点スキル（skill単位・弱い順）
+  const skAgg={};
+  S.answered.forEach(a=>{ const name=a.q.skill||a.q.cat||'その他';
+    if(!skAgg[name]) skAgg[name]={c:0,t:0,cat:a.q.cat,lv:a.q.lv};
+    skAgg[name].t++; if(a.correct) skAgg[name].c++;
+    skAgg[name].lv=Math.max(skAgg[name].lv, a.q.lv);
+  });
+  const skArr=Object.entries(skAgg).map(([name,s])=>({name,...s,rate:s.c/s.t}));
+  skArr.sort((a,b)=> a.rate-b.rate || b.t-a.t);
+  const totalSkills=new Set(BANK.map(q=>q.skill||q.cat)).size;
+  const weakN=skArr.filter(s=>s.rate<0.5).length;
+  document.getElementById('rSkillNote').textContent =
+    `今回ふれた ${skArr.length} スキル（バンク全体 ${totalSkills} スキル中）。弱い順に表示、赤＝重点学習の対象（${weakN}件）。`;
+  const skBox=document.getElementById('rSkills'); skBox.innerHTML='';
+  skArr.forEach(s=>{
+    let cls='mid',tag='もう少し';
+    if(s.rate>=0.75){cls='ok';tag='OK';}
+    else if(s.rate<0.5){cls='weak';tag='弱点';}
+    const el=document.createElement('div'); el.className='skill '+cls;
+    el.innerHTML=`<span class="sname">${s.name}</span>`+
+      `<span class="scat muted">${s.cat}・${LEVELS[s.lv]?LEVELS[s.lv].grade:''}</span>`+
+      `<span class="sscore">${s.c}/${s.t}</span>`+
+      `<span class="tag ${cls}">${tag}</span>`;
+    skBox.appendChild(el);
+  });
+  // 間違えた項目
+  const missed=S.answered.filter(a=>!a.correct);
+  const wrap=document.getElementById('rMissed');
+  if(!missed.length){
+    wrap.innerHTML='<div class="note">今回は不正解がありませんでした。到達レベルを上げるには、ひとつ上のゾーンの問題を追加してください。</div>';
+    document.getElementById('studyBtnWrap').classList.add('hidden');
+  }else{
+    document.getElementById('studyBtnWrap').classList.remove('hidden');
+    wrap.innerHTML='';
+    missed.forEach(m=>{
+      const el=document.createElement('div'); el.className='item';
+      el.innerHTML=`<div class="q">${m.q.q.replace('___','____')}</div>
+        <div class="ans"><span class="x">あなた: ${m.q.ch[m.picked]}</span> ／ <span class="o">正解: ${m.q.ch[m.q.a]}</span>
+        <span class="tag weak" style="margin-left:6px">${m.q.skill||m.q.cat}・${LEVELS[m.q.lv].grade}</span></div>
+        <div class="ans muted">${m.q.exp}</div>`;
+      wrap.appendChild(el);
+    });
+  }
+}
+
+/* ============ 重点学習（ライトナー） ============ */
+let ST={};
+/* ---- ① 聞いて意味をつかむ（弱点スキルごとに数本ずつ、続けて聞く） ---- */
+const LS_PER_SKILL = 4, LS_MAX = 16;
+let LS = {};
+async function startStudy(){
+  await listenReady;
+  const missed = S.answered.filter(a=>!a.correct);
+  const seen = new Set(), targets = [];
+  missed.forEach(m=>{ const k=m.q.skill||m.q.cat; if(!seen.has(k)){ seen.add(k); targets.push({skill:k, lv:m.q.lv}); } });
+  const queue = [];
+  for(const t of targets){
+    let pool = LISTEN.filter(x=>x.skill===t.skill && x.level===t.lv);
+    if(!pool.length) pool = LISTEN.filter(x=>x.skill===t.skill);
+    shuffle(pool).slice(0, LS_PER_SKILL).forEach(x=>queue.push(x));
+    if(queue.length >= LS_MAX) break;
+  }
+  LS = { queue: queue.slice(0, LS_MAX), i:0, correct:0, cur:null };
+  if(!LS.queue.length){ startFormReview(''); return; }
+  show('s-listen'); listenServe();
+}
+function listenServe(){
+  if(LS.i >= LS.queue.length){ listenFinish(); return; }
+  const x = LS.queue[LS.i]; LS.cur = x;
+  document.getElementById('lsCount').textContent = `${LS.i+1} / ${LS.queue.length}`;
+  document.getElementById('lsSkill').textContent = `いま練習中：${x.skill}`;
+  const txt = document.getElementById('lsText');
+  txt.textContent = x.en; txt.classList.toggle('hidden', CAN_SPEAK);
+  document.getElementById('lsNoVoice').classList.toggle('hidden', CAN_SPEAK);
+  document.getElementById('lsPlayRow').classList.toggle('hidden', !CAN_SPEAK);
+  const box = document.getElementById('lsChoices'); box.innerHTML='';
+  shuffle(x.choices.map((t,i)=>({t,i}))).forEach((o,idx)=>{
+    const b=document.createElement('button'); b.className='choice';
+    b.innerHTML=`<span class="key">${'ABCD'[idx]}</span><span>${o.t}</span>`;
+    b.onclick=()=>listenAnswer(o.i,b);
+    box.appendChild(b);
+  });
+  document.getElementById('lsExplain').classList.add('hidden');
+  document.getElementById('lsNextWrap').classList.add('hidden');
+  setTimeout(()=>speak(x.en), 250);
+}
+function lsPlay(rate){ if(LS.cur) speak(LS.cur.en, rate); }
+function listenAnswer(picked, btn){
+  const x = LS.cur, correct = picked===x.answer;
+  [...document.getElementById('lsChoices').children].forEach(el=>{
+    el.setAttribute('disabled',''); el.onclick=null;
+    if(el.querySelector('span:last-child').textContent===x.choices[x.answer]) el.classList.add('correct');
+  });
+  if(correct){ LS.correct++; mapMark(x.skill,'learning','聞く練習で正解'); } else btn.classList.add('wrong');
+  mapActive();
+  document.getElementById('lsText').classList.remove('hidden');   // 答えたら英文の文字を見せる
+  const ex = document.getElementById('lsExplain');
+  ex.innerHTML = (correct?'✅ 正解。':'❌ 不正解。 ') + `意味：<b>${esc(x.choices[x.answer])}</b>` + (x.point?`<br>${x.point}`:'');
+  ex.classList.remove('hidden');
+  document.getElementById('lsNextWrap').classList.remove('hidden');
+  if(!correct) speak(x.en, 0.8);   // 間違えたら、文字を見ながらもう一度ゆっくり聞く
+}
+function listenNext(){ LS.i++; listenServe(); }
+function listenFinish(){
+  if(CAN_SPEAK) speechSynthesis.cancel();
+  const done = Math.min(LS.i + (document.getElementById('lsNextWrap').classList.contains('hidden')?0:1), LS.queue.length);
+  startFormReview(`① 聞く練習：${LS.correct} / ${done} 問正解。次は穴埋めで形を確かめます。`);
+}
+/* ---- ② 形を確かめる（ライトナー） ---- */
+function startFormReview(msg){
+  const missed=S.answered.filter(a=>!a.correct);
+  ST={ queue: shuffle(missed.map(m=>({q:m.q, box:0}))), cur:null, mastered:0 };
+  const n=document.getElementById('stIntro'); n.textContent=msg||''; n.classList.toggle('hidden', !msg);
+  show('s-study'); studyServe();
+}
+function updateLeitner(){
+  let b0=0,b1=0,b2=ST.mastered;
+  ST.queue.forEach(x=>{ if(x.box===0)b0++; else if(x.box===1)b1++; });
+  document.getElementById('lb0').textContent=b0;
+  document.getElementById('lb1').textContent=b1;
+  document.getElementById('lb2').textContent=b2;
+  const total=b0+b1+b2;
+  document.getElementById('stCount').textContent=`習得 ${b2} / ${total}`;
+}
+function studyServe(){
+  updateLeitner();
+  if(!ST.queue.length){ show('s-done'); return; }
+  const item=ST.queue[0]; ST.cur=item; const q=item.q;
+  document.getElementById('stStem').innerHTML=q.q.replace('___','<span class="blank">?</span>');
+  const box=document.getElementById('stChoices'); box.innerHTML='';
+  const order=shuffle(q.ch.map((t,i)=>({t,i})));
+  order.forEach((o,idx)=>{
+    const b=document.createElement('button'); b.className='choice';
+    b.innerHTML=`<span class="key">${'ABCD'[idx]}</span><span>${o.t}</span>`;
+    b.onclick=()=>studyAnswer(o.i,b);
+    box.appendChild(b);
+  });
+  document.getElementById('stExplain').classList.add('hidden');
+  document.getElementById('stNextWrap').classList.add('hidden');
+}
+function studyAnswer(picked,btn){
+  const q=ST.cur.q; const correct=picked===q.a;
+  [...document.getElementById('stChoices').children].forEach(el=>{
+    el.setAttribute('disabled','');el.onclick=null;
+    if(el.querySelector('span:last-child').textContent===q.ch[q.a]) el.classList.add('correct');
+  });
+  if(!correct) btn.classList.add('wrong');
+  ST.queue.shift();
+  if(correct){
+    ST.cur.box++;
+    if(ST.cur.box>=2){ ST.mastered++; mapMark(ST.cur.q.skill||ST.cur.q.cat,'known','重点学習で習得'); } else { ST.queue.push(ST.cur); } // 1回正解→間をあけて再確認
+  }else{
+    ST.cur.box=0; ST.queue.push(ST.cur); // 最初の箱に戻す
+  }
+  const ex=document.getElementById('stExplain');
+  ex.innerHTML=(correct?'✅ 正解。':'❌ もう一度。 ')+q.exp + (correct?'':sayBlock(fullSentence(q)));
+  ex.classList.remove('hidden');
+  document.getElementById('stNextWrap').classList.remove('hidden');
+  updateLeitner();
+  if(!correct) speak(fullSentence(q));
+}
+function studyNext(){ studyServe(); }
+
+/* ============ 共通 ============ */
+function byId(id){ return document.getElementById(id); }
+function stopSpeak(){ if(CAN_SPEAK) speechSynthesis.cancel(); }
+function paras(text){ return String(text||'').split(/\n\s*\n/).map(t=>`<p>${esc(t.trim())}</p>`).join(''); }
+function countWords(t){ return (String(t).match(/[A-Za-z0-9'’-]+/g)||[]).length; }
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function renderChoices(box, choices, onPick){
+  box.innerHTML='';
+  shuffle(choices.map((t,i)=>({t,i}))).forEach((o,idx)=>{
+    const b=document.createElement('button'); b.className='choice'; b.dataset.i=o.i;
+    b.innerHTML=`<span class="key">${'ABCD'[idx]}</span><span>${esc(o.t)}</span>`;
+    b.onclick=()=>onPick(o.i,b); box.appendChild(b);
+  });
+}
+function markChoices(box, answer, picked, btn){
+  [...box.children].forEach(el=>{ el.setAttribute('disabled',''); el.onclick=null;
+    if(Number(el.dataset.i)===answer) el.classList.add('correct'); });
+  if(picked!==answer) btn.classList.add('wrong');
+}
+
+/* ============ 読解の診断 ============ */
+let READING=[], TADOKU=[];
+const readingReady=(async()=>{ try{ const d=await loadData('reading'); if(Array.isArray(d)) READING=d; }catch(e){} })();
+const tadokuReady =(async()=>{ try{ const d=await loadData('tadoku'); if(Array.isArray(d)) TADOKU=d; }catch(e){} })();
+const RTYPES=['要点','詳細','推測','指示語','つなぎ言葉','語の意味'];
+// 読む力の種類ごとの伸ばし方（読解の結果に表示）
+const RADVICE={
+  '要点':'細かい所で止まらず、段落ごとに「ひとことで言うと？」と自分に聞きながら読みます。最初と最後の段落に、言いたいことが出ることが多いです。多読では、1本読むたびに内容を日本語1文でまとめてみてください。',
+  '詳細':'先に問いを読み、「いつ・どこ・いくつ・だれ」のどれを探すかを決めてから本文に戻ります。数字や名前が出てきたら目で印を付けておくと、探し直しが速くなります。',
+  '推測':'「書いてあること」と「書いていないが本文から言えること」を分けて考えます。登場人物が「なぜそうしたのか」を考えながら読むのが練習になります。選択肢を選ぶときは、本文より言い過ぎていないかを確かめます。',
+  '指示語':'it・they・this・that を見たら、すぐ前の文から指しているものを探し、頭の中で置き換えて読みます。たいてい直前の文の名詞か、前の文の内容全体を指しています。',
+  'つなぎ言葉':'however・but（でも）、so・therefore（だから）、for example（たとえば）で話の向きが変わります。とくに however や but のあとに、書き手の本当に言いたいことが来ることが多いです。この言葉に印を付けながら読むと、流れを見失いにくくなります。',
+  '語の意味':'知らない語に出会ったら、辞書を引く前に前後の文から意味を予想します。多読では「語句のヒント」を開く前に一度予想し、答え合わせをしてみてください。単語帳だけでなく、文の中で覚えた語のほうが忘れにくくなります。'
+};
+const READ_N=3;
+let RD={};
+function grammarDone(){ return !!(S && S.answered && S.answered.length && S.result); }
+function grammarWeakSkills(){
+  if(!grammarDone()) return new Set();
+  const m={}; S.answered.forEach(a=>{ const k=a.q.skill||a.q.cat; m[k]=m[k]||{c:0,t:0}; m[k].t++; if(a.correct) m[k].c++; });
+  return new Set(Object.entries(m).filter(([k,v])=>v.c/v.t<0.5).map(([k])=>k));
+}
+async function startReading(){
+  await readingReady;
+  if(!READING.length){ alert('読解のデータが読み込めませんでした。index.html と同じフォルダに data.js があるか確かめてください。'); return; }
+  const g = grammarDone() ? (S.achieved||1) : 3;
+  RD={ level:Math.min(6,Math.max(1,g)), idx:0, results:[], used:new Set(), cur:null, qres:[] };
+  show('s-reading'); readingServe();
+}
+function pickPassage(level){
+  // 同じ話題（topic）の文章は1回の診断で1本だけ。前の文章で得た知識で解けてしまうのを防ぐ
+  const usedTopics=new Set(READING.filter(p=>RD.used.has(p.id) && p.topic).map(p=>p.topic));
+  for(const strict of [true,false]){
+    for(const d of [0,-1,1,-2,2]){
+      const L=level+d;
+      const pool=READING.filter(p=>p.level===L && !RD.used.has(p.id) && (!strict || !p.topic || !usedTopics.has(p.topic)));
+      if(pool.length) return shuffle(pool)[0];
+    }
+  }
+  return null;
+}
+function readingServe(){
+  if(RD.idx>=READ_N){ readingFinish(); return; }
+  const p=pickPassage(RD.level); if(!p){ readingFinish(); return; }
+  RD.cur=p; RD.used.add(p.id); RD.qres=[];
+  byId('rdCount').textContent=`${RD.idx+1} / ${READ_N} 本`;
+  byId('rdMeta').textContent=`${LEVELS[p.level].grade}レベル・${p.words||countWords(p.text)}語${p.genre?'・'+p.genre:''}`;
+  byId('rdTitle').textContent=p.title||'';
+  byId('rdText').innerHTML=paras(p.text);
+  byId('rdSpeakRow').classList.toggle('hidden', !CAN_SPEAK);
+  const qb=byId('rdQs'); qb.innerHTML='';
+  p.questions.forEach((q,qi)=>{
+    const w=document.createElement('div'); w.className='rq';
+    w.innerHTML=`<div class="rq-q"><span class="tag mid">${esc(q.type||'')}</span>　Q${qi+1}. ${esc(q.q)}</div><div class="choices"></div><div class="explain hidden"></div>`;
+    renderChoices(w.querySelector('.choices'), q.choices, (picked,btn)=>readingAnswer(qi,picked,btn,w));
+    qb.appendChild(w);
+  });
+  byId('rdNextWrap').classList.add('hidden');
+  byId('rdNextBtn').textContent = RD.idx+1>=READ_N ? '結果を見る →' : '次の文章へ →';
+  window.scrollTo({top:0});
+}
+function rdSpeak(){ if(RD.cur) speak(String(RD.cur.text).replace(/\s*\n+\s*/g,' '), 0.9); }
+function readingAnswer(qi,picked,btn,w){
+  if(w.dataset.done) return; w.dataset.done='1';
+  const q=RD.cur.questions[qi], correct=picked===q.answer;
+  markChoices(w.querySelector('.choices'), q.answer, picked, btn);
+  RD.qres.push({type:q.type, skills:q.skills||[], correct, q:q.q, pid:RD.cur.id});
+  const ex=w.querySelector('.explain');
+  ex.innerHTML=(correct?'✅ 正解。':'❌ 不正解。 ')+(q.explain||'')+(q.evidence?sayBlock(q.evidence,'根拠になる文'):'');
+  ex.classList.remove('hidden');
+  if(!correct && q.evidence) speak(q.evidence, 0.9);
+  if(RD.qres.length>=RD.cur.questions.length) byId('rdNextWrap').classList.remove('hidden');
+}
+function readingNext(){
+  stopSpeak(); mapActive();
+  const n=RD.qres.length, c=RD.qres.filter(x=>x.correct).length, ratio=n?c/n:0;
+  RD.results.push({id:RD.cur.id, title:RD.cur.title, level:RD.cur.level, c, n, ratio, qres:RD.qres});
+  if(ratio>=0.75) RD.level=Math.min(6,RD.cur.level+1);
+  else if(ratio<0.5) RD.level=Math.max(1,RD.cur.level-1);
+  else RD.level=RD.cur.level;
+  RD.idx++; readingServe();
+}
+function readingFinish(){
+  const res=RD.results;
+  const passed=res.filter(r=>r.ratio>=0.75).map(r=>r.level);
+  const rl = passed.length ? Math.max(...passed) : 0;
+  try{ localStorage.setItem('ed_read_level', String(rl)); }catch(e){}
+  show('s-rresult');
+  byId('rrLevel').textContent = rl ? LEVELS[rl].cefr : 'Pre-A1';
+  byId('rrHead').textContent = rl ? `${LEVELS[rl].grade}レベルの文章なら、内容をおおむね読み取れます` : '中1レベルのやさしい文章から慣れていきましょう';
+  byId('rrSub').textContent = rl<6 ? `多読は ${LEVELS[Math.max(1,rl||1)].grade}レベル前後の文章から始めるのがおすすめです。` : '高校卒業レベルの文章を読み取れています。';
+  // 文法の結果と比べる
+  const cmp=byId('rrCompare');
+  if(grammarDone()){
+    const g=S.achieved||0; let msg='';
+    if(rl<g) msg=`文法は${LEVELS[g]?LEVELS[g].grade:'—'}レベルまで取れていますが、文章は${rl?LEVELS[rl].grade:'中1未満'}レベルでつまずきました。文法・語彙より、<b>文章を読む力（要点・推測・流れをつかむ力）</b>を伸ばすと効果が大きそうです。`;
+    else if(rl>g) msg=`文章は${LEVELS[rl].grade}レベルまで読めています。文法の取りこぼしがあっても、文脈で補えています。文法の弱点スキルを固めると、さらに上の文章も読めるようになります。`;
+    else msg=`文法と読解の到達レベルがそろっています（${rl?LEVELS[rl].grade:'中1未満'}）。`;
+    cmp.innerHTML=msg; cmp.classList.remove('hidden');
+  } else {
+    cmp.innerHTML='文法の診断も受けると、読解でつまずいた原因が「文法」か「文章を読む力」かを見分けられます。'; cmp.classList.remove('hidden');
+  }
+  // 種類別
+  const all=res.flatMap(r=>r.qres);
+  const bars=byId('rrTypes'); bars.innerHTML='';
+  RTYPES.forEach(t=>{
+    const xs=all.filter(x=>x.type===t); if(!xs.length) return;
+    const c=xs.filter(x=>x.correct).length, rate=c/xs.length, pct=Math.round(rate*100);
+    let cls='mid',tag='もう少し',col='var(--warn)';
+    if(rate>=0.75){cls='ok';tag='得意';col='var(--ok)';} else if(rate<0.5){cls='weak';tag='弱点';col='var(--ng)';}
+    const d=document.createElement('div'); d.className='bar';
+    d.innerHTML=`<div class="lab"><span>${t} <span class="muted">(${c}/${xs.length})</span></span><span class="tag ${cls}">${tag}</span></div>
+      <div class="track"><div class="fill" style="width:${pct}%;background:${col}"></div></div>`;
+    bars.appendChild(d);
+  });
+  // 原因の見立て
+  const weak=grammarWeakSkills();
+  const wrong=all.filter(x=>!x.correct);
+  const causes=byId('rrCauses'); causes.innerHTML='';
+  if(!wrong.length){ causes.innerHTML='<div class="note">今回は全問正解でした。</div>'; }
+  else{
+    const byGram=wrong.filter(x=>x.skills.some(s=>weak.has(s)));
+    const items=[];
+    if(byGram.length){
+      const sk=[...new Set(byGram.flatMap(x=>x.skills.filter(s=>weak.has(s))))];
+      items.push(`<b>文法が原因かもしれない：${byGram.length}問</b>　根拠の文に、文法の診断で弱点だったスキル（${sk.map(esc).join('・')}）が入っていました。先に文法の重点学習で固めるのが近道です。`);
+    }
+    const rest=wrong.filter(x=>!byGram.includes(x));
+    if(rest.length){
+      const types={}; rest.forEach(x=>types[x.type]=(types[x.type]||0)+1);
+      const head=`<b>文章を読む力が原因かもしれない：${rest.length}問</b>　${grammarDone()?'文法の弱点とは関係のない文で落としています。':'文法の診断を受けると、ここをさらに切り分けられます。'}種類ごとの伸ばし方：`;
+      const list=Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([t,n])=>
+        `<li><b>${esc(t)}（${n}問）</b>　${RADVICE[t]||''}</li>`).join('');
+      items.push(`${head}<ul class="clean" style="margin-top:8px">${list}</ul>`);
+    }
+    causes.innerHTML=items.map(t=>`<div class="missed"><div class="item">${t}</div></div>`).join('');
+  }
+  byId('rrPassages').innerHTML=res.map(r=>`<div class="skill ${r.ratio>=0.75?'ok':r.ratio<0.5?'weak':'mid'}"><span class="sname">${esc(r.title||r.id)}</span><span class="scat muted">${LEVELS[r.level].grade}</span><span class="sscore">${r.c}/${r.n}</span><span class="tag ${r.ratio>=0.75?'ok':r.ratio<0.5?'weak':'mid'}">${r.ratio>=0.75?'読めた':r.ratio<0.5?'むずかしい':'もう少し'}</span></div>`).join('');
+}
+
+/* ============ 多読 ============ */
+const TD_KEY='ed_tadoku_v1';
+function tdLoad(){ try{ return JSON.parse(localStorage.getItem(TD_KEY))||{}; }catch(e){ return {}; } }
+function tdSave(st){ try{ localStorage.setItem(TD_KEY, JSON.stringify(st)); }catch(e){} }
+let TD={};
+function tdRecommended(){
+  const r=Number(lsGet('ed_read_level')||0), g=Number(lsGet('ed_gram_level')||0);
+  const base = r || g || 2;
+  return Math.max(1, Math.min(6, base-1));   // 到達レベルより1つやさしく
+}
+function tdStatsText(){
+  const st=tdLoad(), read=Object.values(st.read||{});
+  if(!read.length) return '';
+  const w=read.filter(x=>x.wpm>0).map(x=>x.wpm);
+  const avg=w.length?Math.round(w.reduce((a,b)=>a+b,0)/w.length):0;
+  const days=new Set(read.map(x=>x.date)).size;
+  return `多読の記録：${read.length}本・合計 ${st.words||0}語・${days}日${avg?`・平均 ${avg}語/分`:''}`;
+}
+function tdStatsRender(){ const t=tdStatsText(); byId('tdStatsIntro').textContent=t; byId('tdStats').textContent=t; }
+async function startTadoku(){
+  await tadokuReady;
+  if(!TADOKU.length){ alert('多読のデータが読み込めませんでした。index.html と同じフォルダに data.js があるか確かめてください。'); return; }
+  const st=tdLoad();
+  TD={ level: st.level || tdRecommended(), rec: tdRecommended(), cur:null, t0:0 };
+  show('s-tadoku'); tdServe();
+}
+function tdRenderChips(){
+  const st=tdLoad(), read=st.read||{};
+  const box=byId('tdChips'); box.innerHTML='';
+  for(let L=1;L<=6;L++){
+    const all=TADOKU.filter(p=>p.level===L); if(!all.length) continue;
+    const unread=all.filter(p=>!read[p.id]).length;
+    const b=document.createElement('button'); b.className='chip'+(L===TD.level?' on':'');
+    b.textContent=`${L===TD.rec?'★':''}${LEVELS[L].grade}（未読${unread}）`;
+    b.onclick=()=>{ TD.level=L; const s2=tdLoad(); s2.level=L; tdSave(s2); tdServe(); };
+    box.appendChild(b);
+  }
+}
+function tdServe(){
+  stopSpeak();
+  const st=tdLoad(), read=st.read||{};
+  let pool=TADOKU.filter(p=>p.level===TD.level && !read[p.id]);
+  const note=byId('tdNote');
+  if(!pool.length){ pool=TADOKU.filter(p=>p.level===TD.level);
+    note.textContent='このレベルの文章はすべて読みました。もう一度読むか、上でレベルを変えてください。'; note.classList.remove('hidden'); }
+  else note.classList.add('hidden');
+  const p=shuffle(pool)[0]; TD.cur=p;
+  tdRenderChips(); tdStatsRender();
+  byId('tdMeta').textContent=`${LEVELS[p.level].grade}レベル・${p.words||countWords(p.text)}語${p.genre?'・'+p.genre:''}`;
+  byId('tdTitle').textContent=p.title||'';
+  byId('tdText').innerHTML=paras(p.text);
+  const g=byId('tdGloss'); g.classList.add('hidden');
+  g.innerHTML=(p.gloss||[]).map(x=>`<b>${esc(x.w)}</b><span>${esc(x.ja)}</span>`).join('');
+  byId('tdDoneWrap').classList.remove('hidden');
+  ['tdAfter','tdRateWrap','tdNextWrap'].forEach(id=>byId(id).classList.add('hidden'));
+  TD.t0=Date.now(); TD.qres=[];
+  window.scrollTo({top:0});
+}
+function tdSpeak(){ if(TD.cur) speak(String(TD.cur.text).replace(/\s*\n+\s*/g,' '), 0.9); }
+function tdToggleGloss(){ const g=byId('tdGloss'); if(!g.innerHTML){ g.innerHTML='<span class="muted">この文章にはヒントがありません。</span>'; } g.classList.toggle('hidden'); }
+function tdFinishReading(){
+  stopSpeak();
+  const p=TD.cur, words=p.words||countWords(p.text), sec=(Date.now()-TD.t0)/1000;
+  TD.wpm = sec>=15 ? Math.round(words/(sec/60)) : 0;   // 15秒未満は読み飛ばしとみなして速さを記録しない
+  byId('tdSpeed').innerHTML = TD.wpm
+    ? `読んだ時間 ${Math.floor(sec/60)}分${Math.round(sec%60)}秒・<b>${TD.wpm}語/分</b>（${words}語）`
+    : `${words}語。読んだ時間が短すぎたので、速さは記録しません。`;
+  byId('tdDoneWrap').classList.add('hidden');
+  byId('tdAfter').classList.remove('hidden');
+  const qb=byId('tdQs'); qb.innerHTML='';
+  (p.questions||[]).forEach((q,qi)=>{
+    const w=document.createElement('div'); w.className='rq';
+    w.innerHTML=`<div class="rq-q">Q${qi+1}. ${esc(q.q)}</div><div class="choices"></div><div class="explain hidden"></div>`;
+    renderChoices(w.querySelector('.choices'), q.choices, (picked,btn)=>{
+      if(w.dataset.done) return; w.dataset.done='1';
+      markChoices(w.querySelector('.choices'), q.answer, picked, btn);
+      TD.qres.push(picked===q.answer);
+      const ex=w.querySelector('.explain'); ex.innerHTML=(picked===q.answer?'✅ 正解。':'❌ 不正解。 ')+(q.explain||''); ex.classList.remove('hidden');
+      if(TD.qres.length>=(p.questions||[]).length) byId('tdRateWrap').classList.remove('hidden');
+    });
+    qb.appendChild(w);
+  });
+  if(!(p.questions||[]).length) byId('tdRateWrap').classList.remove('hidden');
+}
+function tdRate(r){
+  const p=TD.cur, st=tdLoad(); st.read=st.read||{};
+  const first=!st.read[p.id];
+  st.read[p.id]={ wpm:TD.wpm||0, correct:TD.qres.filter(Boolean).length, total:TD.qres.length, rating:r, date:new Date().toISOString().slice(0,10) };
+  if(first) st.words=(st.words||0)+(p.words||countWords(p.text));
+  let lv=st.level||TD.level, msg='';
+  if(r==='hard'){ lv=Math.max(1,lv-1); st.easy=0; msg= lv<TD.level ? `次は1つやさしい ${LEVELS[lv].grade}レベルにします。` : 'いちばんやさしいレベルのまま続けます。'; }
+  else if(r==='easy'){ st.easy=(st.easy||0)+1;
+    if(st.easy>=2 && lv<6){ lv=lv+1; st.easy=0; msg=`「やさしい」が2回続いたので、次は ${LEVELS[lv].grade}レベルにします。`; }
+    else msg='このレベルのまま続けます。「やさしい」がもう1回続いたら、1つ上げます。'; }
+  else { st.easy=0; msg='このレベルのまま続けます。'; }
+  st.level=lv; TD.level=lv; tdSave(st); mapActive();
+  byId('tdRateWrap').classList.add('hidden');
+  byId('tdNextMsg').textContent=`記録しました。${msg}`;
+  byId('tdNextWrap').classList.remove('hidden');
+  tdStatsRender();
+}
+try{ tdStatsRender(); }catch(e){}
+
+/* ============ 英語の地図（同心円） ============ */
+// 記録は localStorage に残す。s：スキルごとの状態（learning＝練習中 / known＝わかった）。一度ついた色は消さない。
+// fresh：まだ地図で見ていない「新しく塗れた」スキル。days：学習した日。badges：もらったバッジ。
+const MAP_KEY='ed_map_v1';
+const MP_CATS=['時制','助動詞','準動詞','比較','受動態・完了','関係詞','仮定法','文型・疑問','語彙'];
+const MP_COL=['#e11d48','#f97316','#eab308','#16a34a','#0891b2','#2563eb','#7c3aed','#db2777','#0f766e'];
+const MP_LIGHT=['#fecdd3','#fed7aa','#fef08a','#bbf7d0','#a5f3fc','#bfdbfe','#ddd6fe','#fbcfe8','#99f6e4'];
+const MP_RANK={none:0,learning:1,known:2};
+function mapLoad(){ try{ return JSON.parse(localStorage.getItem(MAP_KEY))||{}; }catch(e){ return {}; } }
+function mapSave(m){ try{ localStorage.setItem(MAP_KEY, JSON.stringify(m)); }catch(e){} }
+function todayStr(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+// 地図に並べるスキル（バンクの各スキルを、いちばん最初に出てくる学年の輪に置く）
+function mapSkills(){
+  const m={};
+  BANK.forEach(q=>{ const k=q.skill||q.cat; if(!m[k] || q.lv<m[k].lv) m[k]={skill:k, cat:q.cat, lv:q.lv}; });
+  return Object.values(m).filter(x=>MP_CATS.includes(x.cat));
+}
+function mapMark(skill, state, how){
+  if(!skill) return;
+  const m=mapLoad(); m.s=m.s||{};
+  const cur=m.s[skill];
+  if(cur && MP_RANK[cur.st]>=MP_RANK[state]) return;     // 上がるときだけ記録（下げない）
+  m.s[skill]={st:state, at:todayStr(), how:how||''};
+  if(state==='known'){ m.fresh=m.fresh||[]; if(!m.fresh.includes(skill)) m.fresh.push(skill); }
+  mapSave(m);
+}
+// 文法の診断で到達したレベルまでのスキルは、まとめて「わかった」で塗る。
+// ただし、その診断で間違えて一度も正解しなかったスキルは「練習中」のまま残す。
+function mapClearUpTo(lv){
+  if(!lv) return;
+  const res={}; S.answered.forEach(a=>{ const k=a.q.skill||a.q.cat; res[k]=res[k]||{c:0,w:0}; a.correct?res[k].c++:res[k].w++; });
+  mapSkills().forEach(sk=>{
+    if(sk.lv>lv) return;
+    const r=res[sk.skill];
+    if(r && r.w && !r.c) return;                       // この診断で間違えたものは塗らない
+    mapMark(sk.skill,'known', r&&r.c ? '診断で正解' : `診断で${LEVELS[lv].grade}まで到達`);
+  });
+}
+function mapActive(){
+  const m=mapLoad(); m.days=m.days||[]; const t=todayStr();
+  if(!m.days.includes(t)){ m.days.push(t); m.days=m.days.slice(-400); mapSave(m); }
+}
+function mapStreak(days){
+  const set=new Set(days||[]); let d=new Date(), n=0;
+  if(!set.has(todayStr(d))) d.setDate(d.getDate()-1);       // 今日まだなら昨日から数える
+  while(set.has(todayStr(d))){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+function mapState(sk, m){ return (m.s&&m.s[sk.skill]&&m.s[sk.skill].st)||'none'; }
+function mapBadgeList(SKL, m){
+  const list=[];
+  for(let L=1;L<=6;L++){ const r=SKL.filter(s=>s.lv===L); if(r.length) list.push({id:'ring'+L, name:`${LEVELS[L].grade}の輪がつながった`, done:r.every(s=>mapState(s,m)==='known')}); }
+  MP_CATS.forEach(c=>{ const r=SKL.filter(s=>s.cat===c); if(r.length) list.push({id:'cat_'+c, name:`${c}を塗りきった`, done:r.every(s=>mapState(s,m)==='known')}); });
+  [7,30].forEach(n=>list.push({id:'streak'+n, name:`${n}日続けた`, done:mapStreak(m.days)>=n}));
+  return list;
+}
+async function mapIntroRender(){
+  await bankReady;
+  const SKL=mapSkills(), m=mapLoad(), k=SKL.filter(s=>mapState(s,m)==='known').length;
+  const el=document.getElementById('mpIntroSub'); if(!el) return;
+  if(k) el.textContent=`わかったスキル ${k} / ${SKL.length}（${Math.round(k/SKL.length*100)}%）${(m.fresh||[]).length?`・新しく塗れた ${(m.fresh||[]).length}マス`:''}`;
+}
+async function startMap(){ await bankReady; show('s-map'); mapRender(); }
+function mapRender(){
+  const SKL=mapSkills(), m=mapLoad(), fresh=new Set(m.fresh||[]);
+  const svg=document.getElementById('mpSvg'), cx=280, cy=280, r0=34, dr=38, W=2*Math.PI/MP_CATS.length;
+  const arc=(r1,r2,a1,a2)=>{const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];const [x1,y1]=p(r2,a1),[x2,y2]=p(r2,a2),[x3,y3]=p(r1,a2),[x4,y4]=p(r1,a1);const lg=a2-a1>Math.PI?1:0;
+    return `M${x1.toFixed(1)},${y1.toFixed(1)} A${r2},${r2} 0 ${lg} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${x3.toFixed(1)},${y3.toFixed(1)} A${r1},${r1} 0 ${lg} 0 ${x4.toFixed(1)},${y4.toFixed(1)} Z`;};
+  let o='', newOrder=0;
+  MP_CATS.forEach((c,ci)=>{
+    const a0=-Math.PI/2+ci*W;
+    for(let L=1;L<=6;L++){
+      const list=SKL.filter(s=>s.cat===c&&s.lv===L).sort((a,b)=>a.skill.localeCompare(b.skill));
+      if(!list.length){ o+=`<path d="${arc(r0+(L-1)*dr,r0+L*dr-2,a0+0.012,a0+W-0.012)}" fill="#f1f2f6"/>`; continue; }
+      list.forEach((s,i)=>{
+        const a1=a0+W*i/list.length+0.012, a2=a0+W*(i+1)/list.length-0.012, st=mapState(s,m);
+        const f= st==='known'?MP_COL[ci] : st==='learning'?MP_LIGHT[ci] : '#dfe2ea';
+        const isNew=fresh.has(s.skill);
+        const delay=isNew?`animation-delay:${(0.15+0.4*(L-1)+0.03*((newOrder++)%6)).toFixed(2)}s;`:'';
+        o+=`<path class="seg${isNew?' mp-new':''}" data-skill="${esc(s.skill)}" d="${arc(r0+(L-1)*dr,r0+L*dr-2,a1,a2)}" fill="${f}" style="transform-origin:${cx}px ${cy}px;${delay}"></path>`;
+      });
+    }
+    const am=a0+W/2, rl=r0+6*dr+18;
+    o+=`<text x="${(cx+rl*Math.cos(am)).toFixed(1)}" y="${(cy+rl*Math.sin(am)+4).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#374151">${c}</text>`;
+  });
+  o+=`<circle cx="${cx}" cy="${cy}" r="${r0-3}" fill="#4f46e5"/><text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">START</text>`;
+  for(let L=1;L<=6;L++) o+=`<text x="${cx+4}" y="${cy-(r0+L*dr)+14}" font-size="10" fill="#6b7280">${LEVELS[L].grade}</text>`;
+  svg.innerHTML=o;
+  svg.querySelectorAll('path.seg').forEach(el=>el.onclick=()=>{
+    svg.querySelectorAll('path.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel');
+    const sk=SKL.find(s=>s.skill===el.dataset.skill), st=mapState(sk,m), rec=m.s&&m.s[sk.skill];
+    const lab={known:'わかった',learning:'練習中',none:'まだ'}[st];
+    document.getElementById('mpInfo').innerHTML=`<b>${esc(sk.cat)}・${LEVELS[sk.lv].grade}「${esc(sk.skill)}」</b>　${lab}${rec&&rec.at?`（${rec.at.slice(5).replace('-','/')}・${esc(rec.how||'記録')}）`:''}`;
+  });
+  // 数字
+  const known=SKL.filter(s=>mapState(s,m)==='known'), total=SKL.length;
+  const outer=known.length?Math.max(...known.map(s=>s.lv)):0, streak=mapStreak(m.days);
+  document.getElementById('mpHud').innerHTML=
+    `<div>わかったスキル<b>${known.length} / ${total}</b></div><div>地図の塗れた割合<b>${Math.round(known.length/total*100)}%</b></div>`+
+    `<div>今回新しく塗れた<b>${fresh.size}</b></div><div>いちばん外の輪<b>${outer?LEVELS[outer].grade:'—'}</b></div>`;
+  // 続いた日数と直近7日
+  const set=new Set(m.days||[]); let dots='';
+  for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); dots+=`<i class="${set.has(todayStr(d))?'on':''}" title="${todayStr(d)}"></i>`; }
+  document.getElementById('mpStreak').innerHTML=`🔥 ${streak}日続けています<span class="mp-days">${dots}</span>`;
+  // 次の目標：いちばん内側の、まだつながっていない輪
+  let msg='🎉 すべての輪がつながりました！';
+  for(let L=1;L<=6;L++){
+    const rest=SKL.filter(s=>s.lv===L && mapState(s,m)!=='known');
+    if(rest.length){
+      const lrn=rest.filter(s=>mapState(s,m)==='learning').slice(0,3).map(s=>'「'+esc(s.skill)+'」');
+      msg=`🎯 あと <b>${rest.length}個</b> で${LEVELS[L].grade}の輪が一周つながります。`+(lrn.length?`<br>練習中のもの：${lrn.join('・')}（重点学習で塗れます）`:'<br>文法の診断で、この輪の問題に答えてみましょう。');
+      break;
+    }
+  }
+  if(!known.length) msg='🎯 文法の診断を受けると、わかったスキルに色がつきます。';
+  document.getElementById('mpNext').innerHTML=msg;
+  // バッジ
+  const had=new Set(m.badges||[]), bl=mapBadgeList(SKL,m);
+  // もらったバッジは全部、まだのものは次にねらう3つだけ出す（全部並べると長くなるため）
+  const got=bl.filter(b=>b.done), todo=bl.filter(b=>!b.done), shown=got.concat(todo.slice(0,3));
+  document.getElementById('mpBadges').innerHTML=shown.map(b=>`<span class="mp-badge${b.done?' on':''}${b.done&&!had.has(b.id)?' fresh':''}">${b.done?'🏅':'○'} ${esc(b.name)}${b.done&&!had.has(b.id)?'（NEW）':''}</span>`).join('')+
+    (todo.length>3?`<span class="stat" style="align-self:center">ほかに ${todo.length-3}個（分野を塗りきる・30日続ける など）</span>`:'');
+  // 見たので「新しく塗れた」と「新しいバッジ」を既読にする
+  m.badges=bl.filter(b=>b.done).map(b=>b.id); m.fresh=[]; mapSave(m);
+}
+function mapReset(){
+  if(!confirm('英語の地図の記録（塗れたスキル・続いた日数・バッジ）を消します。よろしいですか？')) return;
+  try{ localStorage.removeItem(MAP_KEY); }catch(e){}
+  mapRender(); mapIntroRender();
+}
+try{ mapIntroRender(); }catch(e){}
+</script>
+</body>
+</html>
