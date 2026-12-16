@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>英語理解度診断 — プロトタイプ</title>
+<title>英語理解度 診断テスト（試作版）</title>
+<link rel="icon" href="data:,">
 <style>
   :root{
     --bg:#f6f7fb; --card:#fff; --ink:#1f2430; --sub:#6b7280; --line:#e6e8ef;
@@ -94,6 +95,13 @@
   .passage{background:#fbfbfe;border:1px solid var(--line);border-radius:12px;padding:16px 18px;
     font-size:16.5px;line-height:1.95;margin:10px 0 4px}
   .passage p{margin:0 0 10px} .passage p:last-child{margin-bottom:0}
+  .passage p.pja{font-size:14px;line-height:1.8;color:#374151;background:#eef0fe;border-radius:8px;padding:8px 10px;margin:-2px 0 14px}
+  .tr{margin-top:8px;font-size:14px;color:#374151} .tr b{color:var(--sub);font-weight:600}
+  .vc-word{font-size:30px;font-weight:800;letter-spacing:.3px;margin:8px 0 2px}
+  .vc-ex{margin-top:10px;padding:10px 12px;border-radius:10px;background:#fff;border:1px dashed var(--accent)}
+  .vc-list{display:grid;grid-template-columns:auto 1fr auto;gap:5px 12px;font-size:14px;margin-top:10px;align-items:center}
+  .vc-dot{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}
+  .vc-dot.k{background:var(--ok)} .vc-dot.l{background:var(--warn)}
   .rq{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
   .rq-q{font-weight:600;font-size:15px}
   .rq .choices{margin-top:10px}
@@ -102,6 +110,9 @@
   .chip{appearance:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;
     font-size:13px;cursor:pointer;color:var(--ink)}
   .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .unk{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+  .unk .chips{margin:6px 0 0}
+  .unk .chip.on{cursor:default}
   .gloss{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:14px;margin-top:8px}
   .gloss b{font-weight:600}
   .stat{font-size:13px;color:var(--sub)}
@@ -122,7 +133,9 @@
   .mp-badge.fresh{box-shadow:0 0 0 3px #fde68a}
   .mp-days{display:flex;gap:4px;margin-top:4px} .mp-days i{width:14px;height:14px;border-radius:4px;background:var(--line);display:inline-block}
   .mp-days i.on{background:#16a34a}
-  .linkbtn{appearance:none;border:0;background:none;color:var(--sub);font-size:12px;text-decoration:underline;cursor:pointer}
+  .linkbtn{appearance:none;border:0;background:none;color:var(--sub);font-size:12px;text-decoration:underline;cursor:pointer;padding:8px 4px}
+  .homelink{font-size:13px;margin:-8px 0 4px}
+  @media (max-width:480px){ .wrap{padding:16px 10px 64px} .card{padding:22px 16px} }
   .hidden{display:none}
   .foot{text-align:center;margin-top:22px;color:var(--sub);font-size:12px}
   .note{font-size:13px;color:var(--sub);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:14px}
@@ -131,23 +144,25 @@
 </head>
 <body>
 <div class="wrap">
+  <button class="linkbtn homelink hidden" id="homeLink" onclick="goHome()">← 最初の画面へ</button>
 
   <!-- ===== INTRO ===== -->
   <section id="s-intro" class="card">
-    <span class="pill">プロトタイプ v1</span>
+    <span class="pill">試作版</span>
     <h1 style="margin-top:12px">英語理解度 診断テスト</h1>
-    <p class="muted">日本の中学〜高校6年間の英文法を、少ない問題数であなたの「分かるところ／分からないところの境界」を見つけます。</p>
+    <p class="muted">日本の中学〜高校6年間の英語について、文法・読解・語彙の3つの診断で「分かるところ／分からないところの境目」を見つけ、弱いところを重点的に練習します。</p>
     <ul class="clean">
-      <li><b>適応型（アダプティブ）</b>：正解したら難しく、間違えたら易しく。全員同じ問題は出しません。</li>
-      <li><b>二分探索で境界を発見</b>：真ん中の難しさから始め、上下に絞り込んで到達レベルを約10〜15問で特定。</li>
-      <li><b>読解と多読</b>：短い文章で読む力の弱点を見つけ、少しやさしい英文を毎日読んで英語に触れる量を増やします。</li>
-      <li><b>弱点の重点学習</b>：まず弱点スキルの英文を<b>聞いて意味をつかみ</b>、次に穴埋めで形を確かめます。間違えた文は正しい形で読み上げます。</li>
+      <li><b>診断</b>：正解すると難しく、間違えるとやさしくなる問題で、少ない問題数で到達レベルを出します。</li>
+      <li><b>練習</b>：弱点スキルの英文を<b>聞いて意味をつかみ</b>、穴埋めで形を確かめます。単語と熟語、多読もあります。</li>
+      <li><b>記録</b>：わかったスキルは「英語の地図」に色がつきます。記録はこのブラウザの中だけに残ります。</li>
     </ul>
-    <div class="note" id="bankNote">これは仕組みを体験するための試作です。問題は各レベル・分野のサンプル（計48問）。本番は CEFR-J Wordlist / English Grammar Profile で数百〜数千問に差し替える前提です。</div>
+    <div class="note" id="bankNote">データを読み込んでいます…</div>
     <div class="menu">
       <button class="btn" onclick="startTest()">文法の診断をはじめる →<span class="sub">12〜15問・約10分。到達レベルと弱点スキルが分かります</span></button>
       <button class="btn ghost" onclick="startReading()">読解の診断をはじめる →<span class="sub">短い文章3本・約10分。文章を読む力の弱点が分かります</span></button>
+      <button class="btn ghost" onclick="startVsize()">語彙サイズの診断をはじめる →<span class="sub" id="vsIntroSub">最大30問・約5分。知っている単語の数の目安が分かります</span></button>
       <button class="btn ghost" onclick="startMap()">英語の地図を見る →<span class="sub" id="mpIntroSub">わかったスキルに色がつき、中1から外へ広がっていきます</span></button>
+      <button class="btn ghost" onclick="startVocab()">単語と熟語 →<span class="sub" id="vcIntroSub">意味の4択と例文の読み上げで、1回10個ずつ覚えます</span></button>
       <button class="btn ghost" onclick="startTadoku()">多読（1日1本）→<span class="sub">少しやさしい英文をたくさん読んで、英語に触れる量を増やします</span></button>
     </div>
     <div class="stat" id="tdStatsIntro" style="margin-top:12px"></div>
@@ -207,7 +222,7 @@
       <button class="btn ghost sm" onclick="startMap()">英語の地図を見る</button>
       <button class="btn ghost sm" onclick="startReading()">読解の診断へ</button>
       <button class="btn ghost sm" onclick="startTadoku()">多読をはじめる</button>
-      <button class="btn ghost sm" onclick="location.reload()">もう一度診断する</button>
+      <button class="btn ghost sm" onclick="startTest()">もう一度診断する</button>
     </div>
   </section>
 
@@ -253,12 +268,44 @@
   <!-- ===== STUDY DONE ===== -->
   <section id="s-done" class="card hidden">
     <h1>重点学習が完了しました 🎉</h1>
-    <p class="muted">弱点スキルを聞いて意味をつかみ、間違えていた項目をすべて「習得」まで持っていきました。本番では、ここで習得した項目も日をあけて（間隔反復で）再出題し、長期記憶への定着を確認します。</p>
+    <p class="muted">弱点スキルを聞いて意味をつかみ、間違えていた項目をすべて「習得」まで持っていきました。日をあけてもう一度診断すると、覚えているかを確かめられます。</p>
     <div class="row" style="margin-top:18px">
       <button class="btn sm" onclick="startMap()">英語の地図を見る →</button>
       <button class="btn ghost sm" onclick="showResult()">← 結果にもどる</button>
       <button class="btn ghost sm" onclick="startTadoku()">多読をはじめる</button>
     </div>
+  </section>
+
+  <!-- ===== VOCAB (単語と熟語) ===== -->
+  <section id="s-vocab" class="card hidden">
+    <div class="topbar"><span class="pill">単語と熟語</span><span class="stat" id="vcStats"></span></div>
+    <div class="stat">レベル（★＝おすすめ）</div>
+    <div class="chips" id="vcChips"></div>
+    <div id="vcQuiz">
+      <div class="stat" id="vcCount"></div>
+      <div class="vc-word" id="vcWord"></div>
+      <div class="row" style="align-items:center">
+        <span class="tag mid" id="vcPos"></span>
+        <button class="say-btn" id="vcSayBtn" onclick="vcSay()">🔊 発音</button>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:8px">意味を選んでください。</div>
+      <div class="choices" id="vcChoices"></div>
+      <div class="explain hidden" id="vcExplain"></div>
+      <div id="vcNextWrap" class="hidden" style="margin-top:18px"><button class="btn" onclick="vcNext()">次へ →</button></div>
+    </div>
+    <div id="vcDone" class="hidden">
+      <h2 style="margin-top:8px" id="vcDoneHead">10個おわりました</h2>
+      <div class="note" id="vcDoneMsg"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="btn sm" onclick="vcStart()">続けて練習する →</button>
+        <button class="btn ghost sm" onclick="show('s-intro');vcIntroRender()">最初の画面へ</button>
+      </div>
+    </div>
+    <details style="margin-top:22px"><summary class="stat" style="cursor:pointer">このレベルの一覧を見る</summary>
+      <div class="mp-legend" style="margin-top:8px"><span><i class="vc-dot k" style="border-radius:50%"></i>覚えた</span><span><i class="vc-dot l" style="border-radius:50%"></i>練習中</span><span><i class="vc-dot" style="border-radius:50%"></i>まだ</span></div>
+      <div class="vc-list" id="vcList"></div>
+    </details>
+    <div class="row" style="margin-top:18px"><button class="btn ghost sm" onclick="show('s-intro');vcIntroRender()">最初の画面へ</button></div>
   </section>
 
   <!-- ===== MAP (英語の地図) ===== -->
@@ -294,7 +341,10 @@
     <div class="row" id="rdSpeakRow"><button class="say-btn" onclick="rdSpeak()">🔊 本文を読み上げ</button><button class="say-btn" onclick="stopSpeak()">■ 止める</button></div>
     <div class="muted" style="font-size:12px;margin-top:10px">本文を読んで、下の問いに答えてください。本文はいつでも見返せます。</div>
     <div id="rdQs"></div>
-    <div id="rdNextWrap" class="hidden" style="margin-top:20px"><button class="btn" id="rdNextBtn" onclick="readingNext()">次の文章へ →</button></div>
+    <div id="rdNextWrap" class="hidden" style="margin-top:20px">
+      <div class="note" style="margin-bottom:10px">答え合わせが終わりました。本文の日本語訳を、段落ごとに見比べられます。
+        <button class="btn ghost sm" id="rdJaBtn" style="margin-left:6px" onclick="toggleJa('rd');byId('rdTitle').scrollIntoView({behavior:'smooth'})">日本語訳を見る</button></div>
+      <button class="btn" id="rdNextBtn" onclick="readingNext()">次の文章へ →</button></div>
   </section>
 
   <!-- ===== READING RESULT ===== -->
@@ -314,6 +364,37 @@
     <div class="row" style="margin-top:20px">
       <button class="btn sm" onclick="startTadoku()">多読をはじめる →</button>
       <button class="btn ghost sm" onclick="show('s-intro')">最初の画面へ</button>
+    </div>
+  </section>
+
+  <!-- ===== VSIZE (語彙サイズの診断) ===== -->
+  <section id="s-vsize" class="card hidden">
+    <div class="topbar"><span class="pill">語彙サイズの診断</span><span class="stat" id="vsCount"></span></div>
+    <div class="muted" style="font-size:13px">意味を知っている語だけ選んでください。知らないときは、あてずっぽうで選ばずに「わからない」を押します。</div>
+    <div class="vc-word" id="vsWord" style="margin-top:14px"></div>
+    <div class="row" style="align-items:center"><span class="tag mid" id="vsPos"></span></div>
+    <div class="choices" id="vsChoices"></div>
+    <div style="margin-top:14px"><button class="btn ghost sm" id="vsDkBtn" onclick="vsAnswer(-1)">わからない</button></div>
+  </section>
+
+  <section id="s-vsresult" class="card hidden">
+    <h1>語彙サイズの診断結果</h1>
+    <div class="summary">
+      <div class="big" id="vsBig" style="font-size:30px;white-space:nowrap">—</div>
+      <div><div style="font-weight:700" id="vsHead"></div><div class="muted" id="vsSub"></div></div>
+    </div>
+    <div class="note" id="vsNote"></div>
+    <h2 style="margin-top:22px">学年ごとの単語</h2>
+    <div class="bars" id="vsBars"></div>
+    <h2 style="margin-top:24px">これからのおすすめ</h2>
+    <div class="note" id="vsRec"></div>
+    <h2 style="margin-top:24px">分からなかった語</h2>
+    <div class="muted" id="vsMissNote"></div>
+    <div class="vc-list" id="vsMiss"></div>
+    <div class="row" style="margin-top:20px">
+      <button class="btn sm" onclick="startVocab(vcRecommended())">単語の練習へ →</button>
+      <button class="btn ghost sm" onclick="startTadoku()">多読をはじめる →</button>
+      <button class="btn ghost sm" onclick="show('s-intro');vsIntroRender();vcIntroRender()">最初の画面へ</button>
     </div>
   </section>
 
@@ -340,6 +421,8 @@
       <div class="note" id="tdSpeed" style="margin-top:16px"></div>
       <div id="tdQs"></div>
       <div id="tdRateWrap" class="hidden" style="margin-top:20px">
+        <div class="note" style="margin-bottom:14px">分からなかったところは、日本語訳で確かめられます。
+          <button class="btn ghost sm" id="tdJaBtn" style="margin-left:6px" onclick="toggleJa('td');byId('tdTitle').scrollIntoView({behavior:'smooth'})">日本語訳を見る</button></div>
         <div style="font-weight:600">この文章はどうでしたか？</div>
         <div class="rate">
           <button class="btn ghost sm" onclick="tdRate('easy')">やさしかった</button>
@@ -351,13 +434,14 @@
         <div class="note" id="tdNextMsg"></div>
         <div class="row" style="margin-top:10px">
           <button class="btn sm" onclick="tdServe()">次の文章を読む →</button>
-          <button class="btn ghost sm" onclick="show('s-intro');tdStatsRender()">最初の画面へ</button>
+          <button class="btn ghost sm" id="tdVocabBtn" onclick="startVocab(0)">読んだ文章の語を練習する</button>
+          <button class="btn ghost sm" onclick="show('s-intro');tdStatsRender();vcIntroRender()">最初の画面へ</button>
         </div>
       </div>
     </div>
   </section>
 
-  <div class="foot">英語理解度診断プロトタイプ · 適応型診断＋間隔反復 · ローカルで動作</div>
+  <div class="foot">英語理解度 診断テスト（試作版）· 記録はこのブラウザの中だけに残ります</div>
 </div>
 
 <script src="data.js"></script>
@@ -459,10 +543,9 @@ const bankReady = (async function loadBank(){
           q:    (x.stem!==undefined? x.stem : x.q),
           ch:   (x.choices!==undefined? x.choices : x.ch),
           a:    (x.answer!==undefined? x.answer : x.a),
-          exp:  (x.explain!==undefined? x.explain : x.exp)
+          exp:  (x.explain!==undefined? x.explain : x.exp),
+          ja:   x.ja
         }));
-        const n = document.getElementById('bankNote');
-        if(n) n.textContent = '問題バンク：' + BANK.length + '問を読み込み済み（本番データ）。本番は CEFR-J / English Grammar Profile で数千問まで拡張します。';
       }
     }
   }catch(e){ /* file:// 直開きなどでは同梱の48問で動作します */ }
@@ -490,10 +573,18 @@ function reset(){
 /* ============ 画面切替 ============ */
 function show(id){
   if(typeof CAN_SPEAK!=='undefined' && CAN_SPEAK) speechSynthesis.cancel();
-  ['s-intro','s-test','s-result','s-listen','s-study','s-done','s-reading','s-rresult','s-tadoku','s-map'].forEach(x=>{
+  ['s-intro','s-test','s-result','s-listen','s-study','s-done','s-reading','s-rresult','s-tadoku','s-map','s-vocab','s-vsize','s-vsresult'].forEach(x=>{
     document.getElementById(x).classList.toggle('hidden', x!==id);
   });
+  const h=document.getElementById('homeLink'); if(h) h.classList.toggle('hidden', id==='s-intro');
   window.scrollTo({top:0,behavior:'smooth'});
+}
+// どの画面からも最初の画面へもどる。診断の途中なら、やり直しになることを確かめる
+function goHome(){
+  const cur=['s-test','s-reading','s-vsize'].find(x=>!document.getElementById(x).classList.contains('hidden'));
+  if(cur && !confirm('診断の途中です。最初の画面へもどると、この診断は最初からやり直しになります。もどりますか？')) return;
+  show('s-intro');
+  try{ mapIntroRender(); vcIntroRender(); vsIntroRender(); tdStatsRender(); }catch(e){}
 }
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
@@ -506,7 +597,7 @@ function pickVoice(){
   const vs = speechSynthesis.getVoices();
   let saved=null, vol=null;
   try{ saved=localStorage.getItem('ed_voice'); vol=localStorage.getItem('ed_volume'); }catch(e){}
-  if(vol) VOICE_VOL = Number(vol);
+  const vn=Number(vol); if(vol && vn>=0.3 && vn<=1) VOICE_VOL = vn;   // こわれた値は使わない
   EN_VOICE = (saved && vs.find(v=>v.name===saved))
           || vs.find(v=>/^en-US/i.test(v.lang) && /Samantha|Google US English|Alex/i.test(v.name))
           || vs.find(v=>/^en-US/i.test(v.lang)) || vs.find(v=>/^en/i.test(v.lang)) || null;
@@ -686,7 +777,7 @@ function answer(q,picked,btn){
   mapMark(q.skill||q.cat, correct?'known':'learning', correct?'診断で正解':'診断で不正解'); mapActive();
   if(S.phase==='A'){ S.blockAsked++; if(correct)S.blockCorrect++; }
   const ex=document.getElementById('explain');
-  ex.innerHTML = (correct?'✅ 正解。':'❌ 不正解。 ')+q.exp + (correct?'':sayBlock(fullSentence(q)));
+  ex.innerHTML = (correct?'✅ 正解。':'❌ 不正解。 ')+q.exp + jaLine(q) + (correct?'':sayBlock(fullSentence(q)));
   ex.classList.remove('hidden');
   document.getElementById('nextWrap').classList.remove('hidden');
   if(!correct) speak(fullSentence(q));
@@ -767,7 +858,7 @@ function showResult(){
   const missed=S.answered.filter(a=>!a.correct);
   const wrap=document.getElementById('rMissed');
   if(!missed.length){
-    wrap.innerHTML='<div class="note">今回は不正解がありませんでした。到達レベルを上げるには、ひとつ上のゾーンの問題を追加してください。</div>';
+    wrap.innerHTML='<div class="note">今回は不正解がありませんでした。重点学習の対象はありません。</div>';
     document.getElementById('studyBtnWrap').classList.add('hidden');
   }else{
     document.getElementById('studyBtnWrap').classList.remove('hidden');
@@ -822,7 +913,7 @@ function listenServe(){
   });
   document.getElementById('lsExplain').classList.add('hidden');
   document.getElementById('lsNextWrap').classList.add('hidden');
-  setTimeout(()=>speak(x.en), 250);
+  setTimeout(()=>{ if(LS.cur===x && !byId('s-listen').classList.contains('hidden')) speak(x.en); }, 250);
 }
 function lsPlay(rate){ if(LS.cur) speak(LS.cur.en, rate); }
 function listenAnswer(picked, btn){
@@ -893,7 +984,7 @@ function studyAnswer(picked,btn){
     ST.cur.box=0; ST.queue.push(ST.cur); // 最初の箱に戻す
   }
   const ex=document.getElementById('stExplain');
-  ex.innerHTML=(correct?'✅ 正解。':'❌ もう一度。 ')+q.exp + (correct?'':sayBlock(fullSentence(q)));
+  ex.innerHTML=(correct?'✅ 正解。':'❌ もう一度。 ')+q.exp + jaLine(q) + (correct?'':sayBlock(fullSentence(q)));
   ex.classList.remove('hidden');
   document.getElementById('stNextWrap').classList.remove('hidden');
   updateLeitner();
@@ -905,8 +996,27 @@ function studyNext(){ studyServe(); }
 function byId(id){ return document.getElementById(id); }
 function stopSpeak(){ if(CAN_SPEAK) speechSynthesis.cancel(); }
 function paras(text){ return String(text||'').split(/\n\s*\n/).map(t=>`<p>${esc(t.trim())}</p>`).join(''); }
+// 文法の問題：正解を入れた文の日本語訳
+function jaLine(q){ return q.ja ? `<div class="tr"><b>訳</b>　${esc(q.ja)}</div>` : ''; }
+// 文章：英文の段落の下に、その段落の日本語訳を並べる
+function parasWithJa(p){
+  const en=String(p.text||'').split(/\n\s*\n/), ja=String(p.ja||'').split(/\n\s*\n/);
+  return en.map((t,i)=>`<p>${esc(t.trim())}</p>`+(ja[i]?`<p class="pja">${esc(ja[i].trim())}</p>`:'')).join('');
+}
+function toggleJa(kind){
+  const st = kind==='rd' ? RD : TD, p=st.cur; if(!p) return;
+  st.showJa=!st.showJa;
+  byId(kind+'Text').innerHTML = st.showJa ? parasWithJa(p) : paras(p.text);
+  byId(kind+'Title').textContent = (p.title||'') + (st.showJa && p.title_ja ? `（${p.title_ja}）` : '');
+  byId(kind+'JaBtn').textContent = st.showJa ? '日本語訳をかくす' : '日本語訳を見る';
+}
 function countWords(t){ return (String(t).match(/[A-Za-z0-9'’-]+/g)||[]).length; }
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+// 記録（localStorage）を読む。こわれていたら、その部分は無いものとして扱う
+function isObj(v){ return !!v && typeof v==='object' && !Array.isArray(v); }
+function lsObj(key){ try{ const v=JSON.parse(localStorage.getItem(key)); return isObj(v) ? v : {}; }catch(e){ return {}; } }
+function lsLevel(key){ const n=Number(lsGet(key)); return (Number.isInteger(n) && n>=0 && n<=6) ? n : 0; }   // 学年 0〜6
+function onlyObjs(o){ if(!isObj(o)) return undefined; Object.keys(o).forEach(k=>{ if(!isObj(o[k])) delete o[k]; }); return o; }
 function renderChoices(box, choices, onPick){
   box.innerHTML='';
   shuffle(choices.map((t,i)=>({t,i}))).forEach((o,idx)=>{
@@ -925,6 +1035,272 @@ function markChoices(box, answer, picked, btn){
 let READING=[], TADOKU=[];
 const readingReady=(async()=>{ try{ const d=await loadData('reading'); if(Array.isArray(d)) READING=d; }catch(e){} })();
 const tadokuReady =(async()=>{ try{ const d=await loadData('tadoku'); if(Array.isArray(d)) TADOKU=d; }catch(e){} })();
+
+/* ============ 単語と熟語 ============ */
+// 記録は localStorage 'ed_vocab_v1'：{ s:{ id:{box,at} }, level }。box 0＝まちがえた・1＝1回正解・2以上＝覚えた。
+let VOCAB=[];
+const vocabReady=(async()=>{ try{ const d=await loadData('vocab'); if(Array.isArray(d)) VOCAB=d; }catch(e){} })();
+// 最初の画面の注記：読み込めたデータの数
+Promise.all([bankReady, listenReady, readingReady, tadokuReady, vocabReady]).then(()=>{
+  const n=byId('bankNote'); if(!n) return;
+  const ok = BANK.length>48 && LISTEN.length && READING.length && TADOKU.length && VOCAB.length;
+  n.textContent = ok
+    ? `文法 ${BANK.length}問・聞く問題 ${LISTEN.length}本・読解と多読の文章 ${READING.length+TADOKU.length}本・単語と熟語 ${VOCAB.length.toLocaleString('en-US')}個を読み込みました。問題と文章は AI が作ったもので、英語の専門家の確認はまだ受けていません。`
+    : 'データ（data.js）が読み込めませんでした。index.html と同じフォルダに data.js を置いてください。いまは文法の診断だけが、見本の48問で動きます。';
+});
+const VC_KEY='ed_vocab_v1', VC_N=10;
+function vcLoad(){
+  const m=lsObj(VC_KEY);
+  m.s=onlyObjs(m.s); if(!m.s) delete m.s;
+  m.met=onlyObjs(m.met); if(!m.met) delete m.met; else Object.keys(m.met).forEach(k=>{ if(!m.met[k].w||!m.met[k].ja) delete m.met[k]; });
+  if(!(Number.isInteger(m.level) && m.level>=0 && m.level<=6)) delete m.level;
+  return m;
+}
+function vcSave(m){ try{ localStorage.setItem(VC_KEY, JSON.stringify(m)); }catch(e){} }
+function vcBox(m,id){ const e=m.s&&m.s[id]; return (e && Number.isFinite(e.box)) ? e.box : -1; }      // -1＝まだ出ていない
+let VC={};
+// 語彙サイズの診断を受けていれば、「ほぼ分かっている学年」の1つ上をおすすめにする。受けていなければ文法・読解の到達レベル
+function vocabLevel(){ const v=lsGet('ed_vocab_level'); if(v===null||v==='') return null; const n=Number(v); return (Number.isInteger(n) && n>=0 && n<=6) ? n : null; }
+function vcRecommended(){
+  const v=vocabLevel(); if(v!==null) return Math.max(1, Math.min(6, v+1));
+  const g=lsLevel('ed_gram_level'), r=lsLevel('ed_read_level'); return Math.max(1, Math.min(6, g||r||1));
+}
+
+/* ---- 読んだ文章の語：多読の「語句のヒント」と、読解で「分からなかった」とタップした語 ---- */
+// 記録は 'ed_vocab_v1' の met：{ 小文字の語:{w,ja,ex,from,lv,at} }。練習の進み具合は s['met:'+語] に入る。
+// レベル 0 を「読んだ文章の語」の束として扱う（vcDeck）。
+function metKey(w){ return String(w||'').trim().toLowerCase(); }
+function hasWord(text, w){
+  const k=String(w||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); if(!k) return false;
+  return new RegExp('(^|[^A-Za-z])'+k+'($|[^A-Za-z])','i').test(String(text||''));
+}
+// 文章の中から、その語が出てくる1文を取り出す
+function sentenceWith(text, w){
+  const t=String(text||'').replace(/\s*\n+\s*/g,' ').trim();
+  const ss=t.replace(/\b(Mr|Mrs|Ms|Dr|St)\.\s/g,'$1.\u0002')
+            .replace(/([.!?]["”’]?)\s+(?=[A-Z"“‘])/g,'$1\u0001').split('\u0001').map(s=>s.replace(/\u0002/g,' ').trim());
+  return ss.find(s=>hasWord(s,w)) || '';
+}
+// list＝[{w,ja}]、text＝その語が出てくる文章か文。新しく入った数を返す（すでにある語はそのまま）
+function metAdd(list, text, from, lv){
+  const m=vcLoad(); m.met=m.met||{}; let n=0;
+  (list||[]).forEach(g=>{ const k=metKey(g&&g.w); if(!k||!g.ja||m.met[k]) return;
+    m.met[k]={w:g.w, ja:g.ja, ex:sentenceWith(text,g.w), from:from||'', lv:lv||0, at:todayStr()}; n++; });
+  if(n) vcSave(m);
+  return n;
+}
+function metItems(){
+  const m=vcLoad();
+  return Object.entries(m.met||{}).map(([k,v])=>({id:'met:'+k, level:0, kind:'met', en:v.w, pos:'', ja:v.ja, ex:v.ex||'', ex_ja:'', from:v.from||'', lv:v.lv||0}));
+}
+function metWaiting(){ const m=vcLoad(); return metItems().filter(x=>vcBox(m,x.id)<2).length; }
+function vcDeck(level){ return level===0 ? metItems() : VOCAB.filter(x=>x.level===level); }
+function vcDeckName(level){ return level===0 ? '「読んだ文章の語」' : LEVELS[level].grade+'レベル'; }
+// 読んだ文章の語には誤答の用意がないので、ほかの語の意味から選ぶ。
+// 品詞が近いもの（意味の語尾で見分ける）を先に選び、同じ漢字や同じ言い方を含むものは外す。
+let JA_POOL=null;
+function jaSegs(ja){ return String(ja).replace(/（[^）]*）|\([^)]*\)/g,'').split(/[、，・／\/]/).map(s=>s.replace(/[～〜…\s]/g,'')).filter(Boolean); }
+function jaCls(ja){ const s=jaSegs(ja)[0]||'', c=s.slice(-1);
+  if(/こと$/.test(s)) return 'koto';                               // ～すること
+  if('ただ'.includes(c)) return 'vt';                               // ～した（過去の形）
+  if('うくぐすつぬぶむる'.includes(c)) return 'v';                    // 動詞
+  if(c==='い') return 'i';                                          // 形容詞
+  if('なの'.includes(c)) return 'na';
+  if('にとて'.includes(c)) return 'adv';
+  if('をへで'.includes(c)) return 'pp';                              // ～を・～へ・～で
+  if(/[\u4e00-\u9fff\u30a0-\u30ff0-9０-９]/.test(c)) return 'n';     // 漢字・カタカナで終わる＝名詞が多い
+  return 'kana';                                                    // また・しかし・おおよそ など
+}
+function jaPool(){
+  if(JA_POOL) return JA_POOL;
+  const seen=new Set(), out=[];
+  const add=(ja,lv)=>{ if(!ja||seen.has(ja)) return; seen.add(ja); out.push({ja, lv, cls:jaCls(ja), segs:jaSegs(ja), kj:new Set(String(ja).match(/[\u4e00-\u9fff]/g)||[])}); };
+  VOCAB.forEach(x=>add(x.ja,x.level));
+  TADOKU.forEach(p=>(p.gloss||[]).forEach(g=>add(g.ja,p.level)));
+  READING.forEach(p=>(p.questions||[]).forEach(q=>(q.gloss||[]).forEach(g=>add(g.ja,p.level))));
+  return JA_POOL=out;
+}
+function metDistractors(x){
+  const cls=jaCls(x.ja), segs=jaSegs(x.ja), kj=new Set(String(x.ja).match(/[\u4e00-\u9fff]/g)||[]);
+  const near=(a,b)=>a===b || (a.length>=2 && b.includes(a)) || (b.length>=2 && a.includes(b));
+  const ok=shuffle(jaPool().filter(c=>c.ja!==x.ja && ![...c.kj].some(k=>kj.has(k)) && !c.segs.some(s=>segs.some(t=>near(s,t)))));
+  const score=c=>(c.cls===cls?0:2)+((x.lv && Math.abs(c.lv-x.lv)<=1)?0:1);
+  return ok.sort((a,b)=>score(a)-score(b)).slice(0,3).map(c=>c.ja);
+}
+
+async function vcIntroRender(){
+  await vocabReady; const el=byId('vcIntroSub'); if(!el||!VOCAB.length) return;
+  const m=vcLoad(), k=VOCAB.filter(x=>vcBox(m,x.id)>=2).length, w=metWaiting();
+  const parts=[]; if(k) parts.push(`覚えた単語・熟語 ${k} / ${VOCAB.length}`); if(w) parts.push(`読んだ文章の語 ${w}個が練習待ち`);
+  if(parts.length) el.textContent=parts.join('・');
+}
+// deck に 0 を渡すと「読んだ文章の語」から始める
+async function startVocab(deck){
+  await Promise.all([vocabReady, tadokuReady, readingReady]);
+  if(!VOCAB.length){ alert('単語と熟語のデータが読み込めませんでした。index.html と同じフォルダに data.js があるか確かめてください。'); return; }
+  const m=vcLoad();
+  const lv = (deck===0 && metItems().length) ? 0 : (deck>=1 && deck<=6) ? deck : (m.level||vcRecommended());   // 1〜6 を渡すと、その学年から始める
+  VC={ level: lv, rec: vcRecommended() };
+  show('s-vocab'); vcStart();
+}
+function vcRenderChips(){
+  const m=vcLoad(), box=byId('vcChips'); box.innerHTML='';
+  const met=metItems();
+  if(met.length){
+    const b=document.createElement('button'); b.className='chip'+(VC.level===0?' on':'');
+    b.textContent=`📖 読んだ文章の語（${met.filter(x=>vcBox(m,x.id)>=2).length}/${met.length}）`;
+    b.onclick=()=>{ VC.level=0; vcStart(); };
+    box.appendChild(b);
+  }
+  for(let L=1;L<=6;L++){
+    const all=VOCAB.filter(x=>x.level===L); if(!all.length) continue;
+    const k=all.filter(x=>vcBox(m,x.id)>=2).length;
+    const b=document.createElement('button'); b.className='chip'+(L===VC.level?' on':'');
+    b.textContent=`${L===VC.rec?'★':''}${LEVELS[L].grade}（${k}/${all.length}）`;
+    b.onclick=()=>{ VC.level=L; const m2=vcLoad(); m2.level=L; vcSave(m2); vcStart(); };
+    box.appendChild(b);
+  }
+  const all=vcDeck(VC.level);
+  byId('vcStats').textContent=`覚えた ${all.filter(x=>vcBox(m,x.id)>=2).length} / ${all.length}`;
+  const row=x=>{ const b=vcBox(m,x.id);
+    return `<span class="vc-dot ${b>=2?'k':b>=0?'l':''}"></span><span><b>${esc(x.en)}</b>　${esc(x.ja)}</span><span class="stat">${x.kind==='idiom'?'熟語':x.kind==='met'?esc(x.from):esc(x.pos)}</span>`; };
+  // 単語と熟語に分けて見せる（読んだ文章の語は分けない）
+  const head=(t,xs)=>`<div class="stat" style="grid-column:1/-1;margin-top:10px;font-weight:600">${t}（覚えた ${xs.filter(x=>vcBox(m,x.id)>=2).length} / ${xs.length}）</div>`;
+  const ws=all.filter(x=>x.kind==='word'), is=all.filter(x=>x.kind==='idiom');
+  byId('vcList').innerHTML = (ws.length && is.length)
+    ? head('単語',ws)+ws.map(row).join('')+head('熟語',is)+is.map(row).join('')
+    : all.map(row).join('');
+}
+// 1回分の10個：まちがえたもの（4個まで）→ 1回正解したものの復習（3個まで）→ 新しいもの。
+// 足りなければ、残りの復習 → 覚えたもの（古い順）で埋める。出す順は混ぜる。
+function vcStart(){
+  if(VC.level===0 && !metItems().length) VC.level=vcRecommended();
+  const m=vcLoad(), all=vcDeck(VC.level);
+  const grp=b=>shuffle(all.filter(x=>vcBox(m,x.id)===b));
+  // 新しい語は、よく出る順（NGSL の順位）に出す。順位のない語と熟語は、その間にばらばらに混ぜる
+  const key=new Map(), maxR=Math.max(1000, ...all.map(x=>x.ngsl||0));
+  const wrong=grp(0), once=grp(1), fresh=grp(-1).map(x=>{ key.set(x, x.ngsl || Math.random()*maxR); return x; }).sort((a,b)=>key.get(a)-key.get(b));
+  const old=all.filter(x=>vcBox(m,x.id)>=2).sort((a,b)=>String(m.s[a.id].at).localeCompare(String(m.s[b.id].at)));
+  const pick=[...wrong.slice(0,4), ...once.slice(0,3)];
+  for(const x of [...fresh, ...wrong.slice(4), ...once.slice(3), ...old]){ if(pick.length>=VC_N) break; pick.push(x); }
+  VC.queue=shuffle(pick);
+  VC.i=0; VC.ok=0; VC.newKnown=0;
+  byId('vcQuiz').classList.remove('hidden'); byId('vcDone').classList.add('hidden');
+  vcRenderChips(); vcServe();
+}
+function vcServe(){
+  if(VC.i>=VC.queue.length){ vcFinish(); return; }
+  const x=VC.queue[VC.i]; VC.cur=x;
+  byId('vcCount').textContent=`${VC.i+1} / ${VC.queue.length}`;
+  byId('vcWord').textContent=x.en;
+  byId('vcPos').textContent= x.kind==='idiom' ? '熟語' : x.kind==='met' ? '読んだ文章の語' : x.pos;
+  byId('vcSayBtn').classList.toggle('hidden', !CAN_SPEAK);
+  renderChoices(byId('vcChoices'), [x.ja, ...(x.distractors||metDistractors(x))], (picked,btn)=>vcAnswer(picked,btn));
+  byId('vcExplain').classList.add('hidden'); byId('vcNextWrap').classList.add('hidden');
+  window.scrollTo({top:0});
+}
+function vcSay(){ if(VC.cur) speak(VC.cur.en, 0.85); }
+function vcAnswer(picked, btn){
+  const x=VC.cur, correct=picked===0;                 // 0 番目が正解（表示順は renderChoices が混ぜる）
+  markChoices(byId('vcChoices'), 0, picked, btn);
+  const m=vcLoad(); m.s=m.s||{}; const before=vcBox(m,x.id);
+  const box = correct ? Math.min(3, Math.max(0,before)+1) : 0;
+  m.s[x.id]={box, at:todayStr()}; vcSave(m);
+  if(correct) VC.ok++; if(box>=2 && before<2) VC.newKnown++;
+  const t=esc(x.ex), met=x.kind==='met';
+  const btns = CAN_SPEAK ? `<button class="say-btn" data-t="${t}" onclick="speak(this.dataset.t)">🔊 ${met?'この文':'例文'}</button><button class="say-btn" data-t="${t}" onclick="speak(this.dataset.t,0.7)">🐢 ゆっくり</button>` : '';
+  // 読んだ文章の語は、例文の代わりに「その語が出てきた文」と出どころを見せる
+  const exBlock = !x.ex ? '' :
+    `<div class="vc-ex"><div class="say-lab">${met?'出てきた文':'例文'}</div><div class="say-row"><span class="say-en">${t}</span>${btns}</div><div class="tr">${esc(met ? (x.from?x.from+' より':'') : x.ex_ja)}</div></div>`;
+  byId('vcExplain').innerHTML=(correct?'✅ 正解。':'❌ 不正解。 ')+`<b>${esc(x.en)}</b>＝${esc(x.ja)}`+(x.note?`<div class="tr"><b>注意</b>　${esc(x.note)}</div>`:'')+exBlock;
+  byId('vcExplain').classList.remove('hidden'); byId('vcNextWrap').classList.remove('hidden');
+  if(x.ex) speak(x.ex, 0.9); mapActive(); vcRenderChips();
+}
+function vcNext(){ stopSpeak(); VC.i++; vcServe(); }
+function vcFinish(){
+  const m=vcLoad(), all=vcDeck(VC.level), k=all.filter(x=>vcBox(m,x.id)>=2).length;
+  byId('vcQuiz').classList.add('hidden'); byId('vcDone').classList.remove('hidden');
+  byId('vcDoneHead').textContent=`${VC.queue.length}個おわりました`;
+  byId('vcDoneMsg').innerHTML=`正解 <b>${VC.ok} / ${VC.queue.length}</b>。新しく「覚えた」になったのは <b>${VC.newKnown}個</b>。<br>${vcDeckName(VC.level)}は ${k} / ${all.length} 個を覚えました。2回正解すると「覚えた」になります。まちがえたものと、1回正解したものは、次の回にもう一度出ます。`;
+  vcRenderChips();
+}
+try{ vcIntroRender(); }catch(e){}
+
+/* ============ 語彙サイズの診断 ============ */
+// 学年ごとに単語を5個ずつ、中1から順に出す（最大30問）。2学年続けて正解が1個以下なら、そこで終える。
+// 語数の目安は、学習指導要領の語数（小学校600〜700・中学校1,600〜1,800・高校1,800〜2,500）の中間の値を、
+// 学年に均等に割ったもの。累計は 中1 1,200／中2 1,800／中3 2,350／高1 3,050／高2 3,800／高3 4,500。
+// 記録：'ed_vsize_v1'＝前回の結果、'ed_vocab_level'＝ほぼ分かっている学年（0〜6）。
+const VS_N=5, VS_BAND={1:1200, 2:600, 3:550, 4:700, 5:750, 6:700};
+let VS={};
+function vsLast(){ const r=lsObj('ed_vsize_v1'); if(!Number.isFinite(r.size) || typeof r.date!=='string') return null; if(!(Number.isInteger(r.level) && r.level>=0 && r.level<=6)) r.level=0; return r; }
+function vsSizeText(n){ return n<100 ? '100語未満' : '約'+Number(n).toLocaleString('en-US')+'語'; }
+function vsLevelText(lv){ return lv ? LEVELS[lv].grade+'レベルまで' : '中1レベルの途中'; }
+function vsIntroRender(){ const el=byId('vsIntroSub'), r=vsLast(); if(el&&r) el.textContent=`前回 ${r.date}：${vsSizeText(r.size)}（${vsLevelText(r.level)}）`; }
+async function startVsize(){
+  await vocabReady;
+  if(!VOCAB.length){ alert('単語と熟語のデータが読み込めませんでした。index.html と同じフォルダに data.js があるか確かめてください。'); return; }
+  VS={ level:1, res:{}, queue:[], i:0, n:0, log:[], cur:null, t:0 };
+  show('s-vsize'); vsLevelStart();
+}
+function vsLevelStart(){
+  VS.queue=shuffle(VOCAB.filter(x=>x.kind==='word' && x.level===VS.level)).slice(0,VS_N); VS.i=0;
+  VS.res[VS.level]={c:0, w:0, u:0, n:VS.queue.length};
+  vsServe();
+}
+function vsServe(){
+  const x=VS.queue[VS.i]; VS.cur=x; VS.n++; VS.t=Date.now();
+  byId('vsCount').textContent=`${VS.n}問目 / 最大${VS_N*6}問`;
+  byId('vsWord').textContent=x.en; byId('vsPos').textContent=x.pos||'';
+  renderChoices(byId('vsChoices'), [x.ja, ...x.distractors], picked=>vsAnswer(picked));
+}
+// picked：0＝正解、1〜3＝誤答、-1＝わからない。答えたらすぐ次の語へ進む（正誤は結果でまとめて見せる）
+function vsAnswer(picked){
+  if(!VS.cur || Date.now()-VS.t<250) return;            // 二度押しで次の語まで答えてしまうのを防ぐ
+  const x=VS.cur, r=VS.res[VS.level], correct=picked===0; VS.cur=null;
+  if(correct) r.c++; else if(picked<0) r.u++; else r.w++;
+  VS.log.push({id:x.id, en:x.en, ja:x.ja, level:x.level, correct, dk:picked<0});
+  // 単語の練習の記録にも入れる（正解＝1回正解ぶん進む、それ以外＝まちがえた語として先に出る）
+  const m=vcLoad(); m.s=m.s||{}; const before=vcBox(m,x.id);
+  m.s[x.id]={box: correct ? Math.min(3, Math.max(0,before)+1) : 0, at:todayStr()}; vcSave(m);
+  VS.i++;
+  if(VS.i<VS.queue.length){ vsServe(); return; }
+  const prev=VS.res[VS.level-1];
+  if(VS.level>=6 || (prev && prev.c<=1 && r.c<=1)){ vsFinish(); return; }
+  VS.level++; vsLevelStart();
+}
+function vsFinish(){
+  // 学年ごとの「分かっている割合」：4択のあてずっぽうで当たる分（誤答3つにつき正解1つ）を差し引く。
+  // 学年ごとには0で切らず、合計で0未満にならないようにする（学年ごとに切ると、全部あてずっぽうでも語数が出てしまう）
+  let size=0, level=0, open=true;
+  for(let L=1;L<=6;L++){ const r=VS.res[L];
+    if(r && r.n) size += (r.c - r.w/3)/r.n * VS_BAND[L];
+    if(open && r && r.n && r.c/r.n>=0.8) level=L; else open=false; }       // 中1から続けて8割以上の学年まで
+  size=Math.max(0, Math.round(size/100)*100);
+  const tested=Object.keys(VS.res).map(Number), last=Math.max(...tested);
+  try{ localStorage.setItem('ed_vsize_v1', JSON.stringify({date:todayStr(), size, level, res:VS.res}));
+       localStorage.setItem('ed_vocab_level', String(level)); }catch(e){}
+  mapActive(); show('s-vsresult');
+  byId('vsBig').textContent=vsSizeText(size);
+  byId('vsHead').textContent = level>=6 ? '高3レベルの単語まで、ほぼ分かっています'
+    : level ? `${LEVELS[level].grade}レベルの単語までは、ほぼ分かっています` : '中1レベルの単語から固めていきましょう';
+  byId('vsSub').textContent='学習指導要領の語数の目安：中学卒業までに2,200〜2,500語、高校卒業までに4,000〜5,000語。';
+  byId('vsNote').textContent='語数は目安です。学年ごとに5個ずつの単語から見積もり、あてずっぽうで当たる分を差し引いています。'+
+    (last<6 ? `${LEVELS[last].grade}レベルまでで正解が少なかったので、そこで終えました。` : '');
+  const bars=byId('vsBars'); bars.innerHTML='';
+  for(let L=1;L<=6;L++){ const r=VS.res[L]; const d=document.createElement('div'); d.className='bar';
+    if(!r){ d.innerHTML=`<div class="lab"><span>${LEVELS[L].grade} <span class="muted">(出していません)</span></span></div><div class="track"></div>`; bars.appendChild(d); continue; }
+    const rate=r.c/r.n; let cls='mid',tag='もう少し',col='var(--warn)';
+    if(rate>=0.8){cls='ok';tag='ほぼ分かる';col='var(--ok)';} else if(rate<0.4){cls='weak';tag='これから';col='var(--ng)';}
+    d.innerHTML=`<div class="lab"><span>${LEVELS[L].grade} <span class="muted">(${r.c}/${r.n}${r.u?`・わからない ${r.u}`:''})</span></span><span class="tag ${cls}">${tag}</span></div>
+      <div class="track"><div class="fill" style="width:${Math.round(rate*100)}%;background:${col}"></div></div>`;
+    bars.appendChild(d); }
+  byId('vsRec').innerHTML=`単語の練習は <b>${LEVELS[vcRecommended()].grade}レベル</b>から始めるのがおすすめです。多読は <b>${LEVELS[tdRecommended()].grade}レベル</b>がおすすめです（どちらの画面でも★が付きます）。`;
+  const miss=VS.log.filter(x=>!x.correct);
+  byId('vsMissNote').textContent = miss.length ? `${miss.length}個。単語の練習で先に出ます。` : 'ありませんでした。';
+  byId('vsMiss').innerHTML=miss.map(x=>`<span class="vc-dot"></span><span><b>${esc(x.en)}</b>　${esc(x.ja)}</span><span class="stat">${LEVELS[x.level].grade}${x.dk?'':'・選びまちがい'}</span>`).join('');
+}
+try{ vsIntroRender(); }catch(e){}
 const RTYPES=['要点','詳細','推測','指示語','つなぎ言葉','語の意味'];
 // 読む力の種類ごとの伸ばし方（読解の結果に表示）
 const RADVICE={
@@ -969,7 +1345,7 @@ function readingServe(){
   byId('rdCount').textContent=`${RD.idx+1} / ${READ_N} 本`;
   byId('rdMeta').textContent=`${LEVELS[p.level].grade}レベル・${p.words||countWords(p.text)}語${p.genre?'・'+p.genre:''}`;
   byId('rdTitle').textContent=p.title||'';
-  byId('rdText').innerHTML=paras(p.text);
+  byId('rdText').innerHTML=paras(p.text); RD.showJa=false; byId('rdJaBtn').textContent='日本語訳を見る';
   byId('rdSpeakRow').classList.toggle('hidden', !CAN_SPEAK);
   const qb=byId('rdQs'); qb.innerHTML='';
   p.questions.forEach((q,qi)=>{
@@ -987,9 +1363,21 @@ function readingAnswer(qi,picked,btn,w){
   if(w.dataset.done) return; w.dataset.done='1';
   const q=RD.cur.questions[qi], correct=picked===q.answer;
   markChoices(w.querySelector('.choices'), q.answer, picked, btn);
-  RD.qres.push({type:q.type, skills:q.skills||[], correct, q:q.q, pid:RD.cur.id});
+  const rec={type:q.type, skills:q.skills||[], correct, q:q.q, pid:RD.cur.id, ev:q.evidence||'', unknown:[]};
+  RD.qres.push(rec);
   const ex=w.querySelector('.explain');
-  ex.innerHTML=(correct?'✅ 正解。':'❌ 不正解。 ')+(q.explain||'')+(q.evidence?sayBlock(q.evidence,'根拠になる文'):'');
+  // まちがえたときは、根拠の文の語句を並べ、分からなかった語をタップしてもらう（語彙が原因かを見分ける）
+  const gl=(!correct && q.evidence && q.gloss) ? q.gloss : [];
+  ex.innerHTML=(correct?'✅ 正解。':'❌ 不正解。 ')+(q.explain||'')+(q.evidence?sayBlock(q.evidence,'根拠になる文'):'')+
+    (gl.length ? `<div class="unk"><div class="say-lab">この文に、意味が分からなかった語はありましたか？　あればタップしてください（意味が出て、単語の練習に入ります）。</div><div class="chips">`+
+      gl.map(g=>`<button class="chip unk-chip">${esc(g.w)}</button>`).join('')+`</div></div>` : '');
+  const title=RD.cur.title||'', lv=RD.cur.level;
+  ex.querySelectorAll('.unk-chip').forEach((b,i)=>{ b.onclick=()=>{
+    if(b.dataset.on) return; b.dataset.on='1'; b.classList.add('on');
+    const g=gl[i]; b.textContent=`${g.w}＝${g.ja}`;
+    rec.unknown.push({w:g.w, ja:g.ja});
+    metAdd([g], rec.ev, `読解「${title}」`, lv);
+  }; });
   ex.classList.remove('hidden');
   if(!correct && q.evidence) speak(q.evidence, 0.9);
   if(RD.qres.length>=RD.cur.questions.length) byId('rdNextWrap').classList.remove('hidden');
@@ -1016,12 +1404,12 @@ function readingFinish(){
   const cmp=byId('rrCompare');
   if(grammarDone()){
     const g=S.achieved||0; let msg='';
-    if(rl<g) msg=`文法は${LEVELS[g]?LEVELS[g].grade:'—'}レベルまで取れていますが、文章は${rl?LEVELS[rl].grade:'中1未満'}レベルでつまずきました。文法・語彙より、<b>文章を読む力（要点・推測・流れをつかむ力）</b>を伸ばすと効果が大きそうです。`;
+    if(rl<g) msg=`文法は${LEVELS[g]?LEVELS[g].grade:'—'}レベルまで取れていますが、文章は${rl?LEVELS[rl].grade:'中1未満'}レベルでつまずきました。文法のほかに原因がありそうです。下の「つまずきの原因の見立て」で、<b>語彙</b>か、<b>文章を読む力（要点・推測・流れをつかむ力）</b>かを分けています。`;
     else if(rl>g) msg=`文章は${LEVELS[rl].grade}レベルまで読めています。文法の取りこぼしがあっても、文脈で補えています。文法の弱点スキルを固めると、さらに上の文章も読めるようになります。`;
     else msg=`文法と読解の到達レベルがそろっています（${rl?LEVELS[rl].grade:'中1未満'}）。`;
     cmp.innerHTML=msg; cmp.classList.remove('hidden');
   } else {
-    cmp.innerHTML='文法の診断も受けると、読解でつまずいた原因が「文法」か「文章を読む力」かを見分けられます。'; cmp.classList.remove('hidden');
+    cmp.innerHTML='文法の診断も受けると、読解でつまずいた原因に、文法の弱点が関わっているかも見分けられます。'; cmp.classList.remove('hidden');
   }
   // 種類別
   const all=res.flatMap(r=>r.qres);
@@ -1048,10 +1436,27 @@ function readingFinish(){
       const sk=[...new Set(byGram.flatMap(x=>x.skills.filter(s=>weak.has(s))))];
       items.push(`<b>文法が原因かもしれない：${byGram.length}問</b>　根拠の文に、文法の診断で弱点だったスキル（${sk.map(esc).join('・')}）が入っていました。先に文法の重点学習で固めるのが近道です。`);
     }
-    const rest=wrong.filter(x=>!byGram.includes(x));
+    // 語彙：根拠の文で「分からなかった」とタップした語がある。または、単語の練習でまちがえたままの語が根拠の文に入っている
+    const vm=vcLoad(), vcWrong=[...VOCAB, ...metItems()].filter(v=>vcBox(vm,v.id)===0);
+    wrong.forEach(x=>{ const tapped=new Set((x.unknown||[]).map(u=>metKey(u.w)));
+      x.vweak=vcWrong.filter(v=>!tapped.has(metKey(v.en)) && hasWord(x.ev,v.en)).map(v=>({w:v.en, ja:v.ja})); });
+    const byVocab=wrong.filter(x=>(x.unknown||[]).length || x.vweak.length);
+    if(byVocab.length){
+      const uniq=a=>{ const s=new Set(); return a.filter(u=>{ const k=metKey(u.w); if(s.has(k)) return false; s.add(k); return true; }); };
+      const fmt=a=>a.map(u=>`${esc(u.w)}＝${esc(u.ja)}`).join('・');
+      const tapped=uniq(byVocab.flatMap(x=>x.unknown||[])), prac=uniq(byVocab.flatMap(x=>x.vweak));
+      const both=byVocab.filter(x=>byGram.includes(x)).length;
+      let t=`<b>語彙が原因かもしれない：${byVocab.length}問</b>　`;
+      if(tapped.length) t+=`根拠の文に、意味が分からなかった語がありました（${fmt(tapped)}）。「単語と熟語」の「読んだ文章の語」に入れたので、そこで練習できます。`;
+      if(prac.length) t+=`根拠の文に、単語の練習でまちがえた語が入っていました（${fmt(prac)}）。`;
+      if(both) t+=`このうち${both}問は、文法の弱点とも重なっています。`;
+      if(tapped.length) t+=`<div style="margin-top:8px"><button class="btn ghost sm" onclick="startVocab(0)">読んだ文章の語を練習する →</button></div>`;
+      items.push(t);
+    }
+    const rest=wrong.filter(x=>!byGram.includes(x) && !byVocab.includes(x));
     if(rest.length){
       const types={}; rest.forEach(x=>types[x.type]=(types[x.type]||0)+1);
-      const head=`<b>文章を読む力が原因かもしれない：${rest.length}問</b>　${grammarDone()?'文法の弱点とは関係のない文で落としています。':'文法の診断を受けると、ここをさらに切り分けられます。'}種類ごとの伸ばし方：`;
+      const head=`<b>文章を読む力が原因かもしれない：${rest.length}問</b>　${grammarDone()?'文法の弱点や、分からなかった語とは関係のない文で落としています。':'文法の診断を受けると、ここをさらに切り分けられます。'}種類ごとの伸ばし方：`;
       const list=Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([t,n])=>
         `<li><b>${esc(t)}（${n}問）</b>　${RADVICE[t]||''}</li>`).join('');
       items.push(`${head}<ul class="clean" style="margin-top:8px">${list}</ul>`);
@@ -1063,13 +1468,23 @@ function readingFinish(){
 
 /* ============ 多読 ============ */
 const TD_KEY='ed_tadoku_v1';
-function tdLoad(){ try{ return JSON.parse(localStorage.getItem(TD_KEY))||{}; }catch(e){ return {}; } }
+function tdLoad(){
+  const st=lsObj(TD_KEY);
+  st.read=onlyObjs(st.read); if(!st.read) delete st.read;
+  if(!(Number.isInteger(st.level) && st.level>=1 && st.level<=6)) delete st.level;
+  if(!Number.isFinite(st.words)) delete st.words;
+  if(!Number.isFinite(st.easy)) delete st.easy;
+  return st;
+}
 function tdSave(st){ try{ localStorage.setItem(TD_KEY, JSON.stringify(st)); }catch(e){} }
 let TD={};
 function tdRecommended(){
-  const r=Number(lsGet('ed_read_level')||0), g=Number(lsGet('ed_gram_level')||0);
-  const base = r || g || 2;
-  return Math.max(1, Math.min(6, base-1));   // 到達レベルより1つやさしく
+  const r=lsLevel('ed_read_level'), g=lsLevel('ed_gram_level'), v=vocabLevel();
+  const base = r || g || 0;
+  let rec = base ? base-1 : 1;                 // 読解（なければ文法）の到達レベルより1つやさしく
+  // 語彙サイズの診断を受けていれば、単語がほぼ分かる学年を上限にする（知らない語が多い文章は読みにくいため）
+  if(v!==null) rec = base ? Math.min(rec, v) : v;
+  return Math.max(1, Math.min(6, rec));
 }
 function tdStatsText(){
   const st=tdLoad(), read=Object.values(st.read||{});
@@ -1111,7 +1526,7 @@ function tdServe(){
   tdRenderChips(); tdStatsRender();
   byId('tdMeta').textContent=`${LEVELS[p.level].grade}レベル・${p.words||countWords(p.text)}語${p.genre?'・'+p.genre:''}`;
   byId('tdTitle').textContent=p.title||'';
-  byId('tdText').innerHTML=paras(p.text);
+  byId('tdText').innerHTML=paras(p.text); TD.showJa=false; byId('tdJaBtn').textContent='日本語訳を見る';
   const g=byId('tdGloss'); g.classList.add('hidden');
   g.innerHTML=(p.gloss||[]).map(x=>`<b>${esc(x.w)}</b><span>${esc(x.ja)}</span>`).join('');
   byId('tdDoneWrap').classList.remove('hidden');
@@ -1157,8 +1572,11 @@ function tdRate(r){
     else msg='このレベルのまま続けます。「やさしい」がもう1回続いたら、1つ上げます。'; }
   else { st.easy=0; msg='このレベルのまま続けます。'; }
   st.level=lv; TD.level=lv; tdSave(st); mapActive();
+  // 語句のヒントの語を、単語の練習（読んだ文章の語）に入れる
+  const added=metAdd(p.gloss, p.text, `多読「${p.title||''}」`, p.level);
   byId('tdRateWrap').classList.add('hidden');
-  byId('tdNextMsg').textContent=`記録しました。${msg}`;
+  byId('tdNextMsg').textContent=`記録しました。${msg}`+(added?`　この文章の語句 ${added}個を「単語と熟語」の練習に入れました。`:'');
+  byId('tdVocabBtn').classList.toggle('hidden', !metWaiting());
   byId('tdNextWrap').classList.remove('hidden');
   tdStatsRender();
 }
@@ -1172,7 +1590,12 @@ const MP_CATS=['時制','助動詞','準動詞','比較','受動態・完了','�
 const MP_COL=['#e11d48','#f97316','#eab308','#16a34a','#0891b2','#2563eb','#7c3aed','#db2777','#0f766e'];
 const MP_LIGHT=['#fecdd3','#fed7aa','#fef08a','#bbf7d0','#a5f3fc','#bfdbfe','#ddd6fe','#fbcfe8','#99f6e4'];
 const MP_RANK={none:0,learning:1,known:2};
-function mapLoad(){ try{ return JSON.parse(localStorage.getItem(MAP_KEY))||{}; }catch(e){ return {}; } }
+function mapLoad(){
+  const m=lsObj(MAP_KEY);
+  m.s=onlyObjs(m.s); if(!m.s) delete m.s; else Object.keys(m.s).forEach(k=>{ if(!(m.s[k].st in MP_RANK)) delete m.s[k]; });
+  ['days','fresh','badges'].forEach(k=>{ if(!Array.isArray(m[k])) delete m[k]; });
+  return m;
+}
 function mapSave(m){ try{ localStorage.setItem(MAP_KEY, JSON.stringify(m)); }catch(e){} }
 function todayStr(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 // 地図に並べるスキル（バンクの各スキルを、いちばん最初に出てくる学年の輪に置く）
@@ -1230,6 +1653,8 @@ async function startMap(){ await bankReady; show('s-map'); mapRender(); }
 function mapRender(){
   const SKL=mapSkills(), m=mapLoad(), fresh=new Set(m.fresh||[]);
   const svg=document.getElementById('mpSvg'), cx=280, cy=280, r0=34, dr=38, W=2*Math.PI/MP_CATS.length;
+  // せまい画面では、分野と学年の字を大きくする（画面上で約10px・8px になるように）
+  const sc=(svg.getBoundingClientRect().width||620)/660, fCat=Math.min(22, Math.max(13, Math.round(10.5/sc))), fLv=Math.min(18, Math.max(10, Math.round(8.5/sc)));
   const arc=(r1,r2,a1,a2)=>{const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];const [x1,y1]=p(r2,a1),[x2,y2]=p(r2,a2),[x3,y3]=p(r1,a2),[x4,y4]=p(r1,a1);const lg=a2-a1>Math.PI?1:0;
     return `M${x1.toFixed(1)},${y1.toFixed(1)} A${r2},${r2} 0 ${lg} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${x3.toFixed(1)},${y3.toFixed(1)} A${r1},${r1} 0 ${lg} 0 ${x4.toFixed(1)},${y4.toFixed(1)} Z`;};
   let o='', newOrder=0;
@@ -1247,10 +1672,10 @@ function mapRender(){
       });
     }
     const am=a0+W/2, rl=r0+6*dr+18;
-    o+=`<text x="${(cx+rl*Math.cos(am)).toFixed(1)}" y="${(cy+rl*Math.sin(am)+4).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="700" fill="#374151">${c}</text>`;
+    o+=`<text x="${(cx+rl*Math.cos(am)).toFixed(1)}" y="${(cy+rl*Math.sin(am)+fCat*0.35).toFixed(1)}" text-anchor="middle" font-size="${fCat}" font-weight="700" fill="#374151">${c}</text>`;
   });
-  o+=`<circle cx="${cx}" cy="${cy}" r="${r0-3}" fill="#4f46e5"/><text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">START</text>`;
-  for(let L=1;L<=6;L++) o+=`<text x="${cx+4}" y="${cy-(r0+L*dr)+14}" font-size="10" fill="#6b7280">${LEVELS[L].grade}</text>`;
+  o+=`<circle cx="${cx}" cy="${cy}" r="${r0-3}" fill="#4f46e5"/><text x="${cx}" y="${cy+5}" text-anchor="middle" font-size="${Math.min(16,fCat)}" font-weight="700" fill="#fff">START</text>`;
+  for(let L=1;L<=6;L++) o+=`<text x="${cx+4}" y="${cy-(r0+L*dr)+Math.round(fLv*1.25)+1}" font-size="${fLv}" fill="#6b7280">${LEVELS[L].grade}</text>`;
   svg.innerHTML=o;
   svg.querySelectorAll('path.seg').forEach(el=>el.onclick=()=>{
     svg.querySelectorAll('path.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel');
