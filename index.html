@@ -323,7 +323,7 @@
     <div class="mp-hud" id="mpHud"></div>
     <svg id="mpSvg" viewBox="-50 -20 660 600" width="100%" style="max-width:620px;display:block;margin:0 auto"></svg>
     <div class="mp-legend">
-      <span><i style="background:#4f46e5"></i>確認済み（色は分野ごと）</span><span><i style="background:#fbbf24"></i>自信なし</span><span><i style="background:#c7c9f5"></i>要復習</span>
+      <span><i style="background:#4f46e5"></i>確認済み（色は分野ごと）</span><span><i style="background:repeating-linear-gradient(45deg,#f59e0b 0 3px,#fff 3px 5px)"></i>自信なし</span><span><i style="background:#c7c9f5"></i>要復習</span>
       <span><i style="background:#dfe2ea"></i>未出題</span><span><i style="background:#fff;box-shadow:0 0 0 2px #f59e0b"></i>今回塗れた</span>
     </div>
     <div class="note" id="mpInfo" style="margin-top:12px">扇の一つに触れると、そのスキルの名前と状態が出ます。</div>
@@ -1693,7 +1693,8 @@ function mapRender(){
   const sc=(svg.getBoundingClientRect().width||620)/660, fCat=Math.min(22, Math.max(13, Math.round(10.5/sc))), fLv=Math.min(18, Math.max(10, Math.round(8.5/sc)));
   const arc=(r1,r2,a1,a2)=>{const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];const [x1,y1]=p(r2,a1),[x2,y2]=p(r2,a2),[x3,y3]=p(r1,a2),[x4,y4]=p(r1,a1);const lg=a2-a1>Math.PI?1:0;
     return `M${x1.toFixed(1)},${y1.toFixed(1)} A${r2},${r2} 0 ${lg} 1 ${x2.toFixed(1)},${y2.toFixed(1)} L${x3.toFixed(1)},${y3.toFixed(1)} A${r1},${r1} 0 ${lg} 0 ${x4.toFixed(1)},${y4.toFixed(1)} Z`;};
-  let o='', newOrder=0;
+  // 自信なしは斜め線で塗る（準動詞の「確認済み」も黄色なので、色だけでは見分けられないため）
+  let o='<defs><pattern id="mpUnsure" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#fff"/><rect width="5" height="8" fill="#f59e0b"/></pattern></defs>', newOrder=0;
   MP_CATS.forEach((c,ci)=>{
     const a0=-Math.PI/2+ci*W;
     for(let L=1;L<=6;L++){
@@ -1701,7 +1702,7 @@ function mapRender(){
       if(!list.length){ o+=`<path d="${arc(r0+(L-1)*dr,r0+L*dr-2,a0+0.012,a0+W-0.012)}" fill="#f1f2f6"/>`; continue; }
       list.forEach((s,i)=>{
         const a1=a0+W*i/list.length+0.012, a2=a0+W*(i+1)/list.length-0.012, st=mapState(s,m);
-        const f= st==='known'?MP_COL[ci] : st==='learning'?MP_LIGHT[ci] : st==='unsure'?'#fbbf24':'#dfe2ea';
+        const f= st==='known'?MP_COL[ci] : st==='learning'?MP_LIGHT[ci] : st==='unsure'?'url(#mpUnsure)':'#dfe2ea';
         const isNew=fresh.has(s.skill);
         const delay=isNew?`animation-delay:${(0.15+0.4*(L-1)+0.03*((newOrder++)%6)).toFixed(2)}s;`:'';
         o+=`<path class="seg${isNew?' mp-new':''}" data-skill="${esc(s.skill)}" d="${arc(r0+(L-1)*dr,r0+L*dr-2,a1,a2)}" fill="${f}" style="transform-origin:${cx}px ${cy}px;${delay}"></path>`;
