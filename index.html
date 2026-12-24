@@ -136,6 +136,9 @@
   .mp-days i.on{background:#16a34a}
   .linkbtn{appearance:none;border:0;background:none;color:var(--sub);font-size:12px;text-decoration:underline;cursor:pointer;padding:8px 4px}
   .homelink{font-size:13px;margin:-8px 0 4px}
+  .homemore{display:flex;align-items:center;gap:6px;margin-top:14px;flex-wrap:wrap}
+  .homemore .linkbtn{font-size:14px;padding:10px 8px}
+  .about{margin-top:10px} .about summary{cursor:pointer}
   @media (max-width:480px){ .wrap{padding:16px 10px 64px} .card{padding:22px 16px} }
   .hidden{display:none}
   .foot{text-align:center;margin-top:22px;color:var(--sub);font-size:12px}
@@ -151,24 +154,18 @@
   <section id="s-intro" class="card">
     <span class="pill">試作版</span>
     <h1 style="margin-top:12px">英語理解度 診断テスト</h1>
-    <p class="muted">日本の中学〜高校6年間の英語について、文法・読解・語彙の3つの診断で「分かるところ／分からないところの境目」を見つけ、弱いところを重点的に練習します。</p>
-    <ul class="clean">
-      <li><b>診断</b>：正解すると難しく、間違えるとやさしくなる問題で、少ない問題数で到達レベルを出します。</li>
-      <li><b>練習</b>：弱点スキルの英文を<b>聞いて意味をつかみ</b>、穴埋めで形を確かめます。単語と熟語、多読もあります。</li>
-      <li><b>記録</b>：わかったスキルは「英語の地図」に色がつきます。記録はこのブラウザの中だけに残ります。</li>
-    </ul>
-    <div class="note" id="bankNote">データを読み込んでいます…</div>
+    <p class="muted">中学・高校の英語を、どこからやり直すかを見つけて、毎日少しずつ練習します。</p>
+    <div class="note hidden" id="dataErr"></div>
     <div class="menu">
-      <button class="btn" onclick="startTest()">文法の診断をはじめる →<span class="sub">基本12〜15問＋確認最大3問。復習する項目を見つけます</span></button>
-      <button class="btn ghost" onclick="startReading()">読解の診断をはじめる →<span class="sub">短い文章3本・約10分。文章を読む力の弱点が分かります</span></button>
-      <button class="btn ghost" onclick="startVsize()">語彙サイズの診断をはじめる →<span class="sub" id="vsIntroSub">最大30問・約5分。知っている単語の数の目安が分かります</span></button>
-      <button class="btn ghost" onclick="startMap()">英語の地図を見る →<span class="sub" id="mpIntroSub">出題・練習した項目だけ記録します</span></button>
-      <button class="btn ghost" onclick="startVocab()">単語と熟語 →<span class="sub" id="vcIntroSub">意味の4択と例文の読み上げで、1回10個ずつ覚えます</span></button>
-      <button class="btn ghost" onclick="startTadoku()">多読（1日1本）→<span class="sub">少しやさしい英文をたくさん読んで、英語に触れる量を増やします</span></button>
+      <button class="btn" id="homeMain" onclick="startToday()"><span id="homeMainT">今日の練習 →</span><span class="sub" id="homeMainS">準備しています…</span></button>
+      <button class="btn ghost" onclick="show('s-check');vsIntroRender()">調べる →<span class="sub">文法・読解・語彙の診断</span></button>
+      <button class="btn ghost" onclick="startMap()">記録を見る →<span class="sub" id="mpIntroSub">文法の項目ごとの分かり具合</span></button>
     </div>
-    <div class="stat" id="tdStatsIntro" style="margin-top:12px"></div>
+    <div class="homemore"><span class="stat">自分で選ぶ：</span><button class="linkbtn" onclick="startVocab()">単語と熟語</button><button class="linkbtn" onclick="startTadoku()">多読</button></div>
+    <div class="stat" id="tdStatsIntro"></div>
     <details id="voiceBox" style="margin-top:14px">
-      <summary class="stat" style="cursor:pointer">🔊 読み上げの声の設定（音の終わりに「バツ」と鳴るときは、声を変えてみてください）</summary>
+      <summary class="stat" style="cursor:pointer">🔊 読み上げの声の設定</summary>
+      <div class="stat" style="margin-top:8px">音の終わりに「バツ」と鳴るときは、声を変えてみてください。</div>
       <div style="display:grid;gap:10px;margin-top:10px">
         <label class="stat">声
           <select id="voiceSel" style="width:100%;margin-top:4px;padding:8px;border-radius:8px;border:1px solid var(--line);font-size:14px"></select>
@@ -180,6 +177,60 @@
         <div class="stat" id="voiceNote"></div>
       </div>
     </details>
+    <details class="about">
+      <summary class="stat">このアプリについて</summary>
+      <ul class="clean">
+        <li><b>今日の練習</b>：間違えた文法、自信のない文法、忘れかけたころの文法と単語を、まとめて出します。まだ出ていない文法も少しずつ足します。覚えたものほど、間をあけて出します。</li>
+        <li><b>調べる</b>：正解すると難しく、間違えるとやさしくなる問題で、少ない問題数で到達レベルと弱いところを見つけます。</li>
+        <li><b>記録を見る</b>：「英語の地図」に、実際に答えた項目だけ色がつきます。記録はこのブラウザの中だけに残ります。</li>
+      </ul>
+      <div class="note" id="bankNote">データを読み込んでいます…</div>
+    </details>
+  </section>
+
+  <!-- ===== CHECK (調べる) ===== -->
+  <section id="s-check" class="card hidden">
+    <h1>調べる</h1>
+    <p class="muted">分かるところと、分からないところの境目を見つけます。最初は文法からがおすすめです。</p>
+    <div class="menu">
+      <button class="btn" onclick="startTest()">文法の診断 →<span class="sub">約10分。やり直す項目が分かります</span></button>
+      <button class="btn ghost" onclick="startReading()">読解の診断 →<span class="sub">約10分。読む力の弱点が分かります</span></button>
+      <button class="btn ghost" onclick="startVsize()">語彙サイズの診断 →<span class="sub" id="vsIntroSub">約5分。知っている単語の数の目安</span></button>
+    </div>
+  </section>
+
+  <!-- ===== TODAY (今日の練習) ===== -->
+  <section id="s-today" class="card hidden">
+    <div id="tyQuiz">
+      <div class="topbar"><span class="pill" id="tyKind"></span><span class="muted" id="tyCount"></span></div>
+      <div class="gauge" style="margin-bottom:18px"><i id="tyBar" style="width:0%"></i></div>
+      <div class="stem" id="tyStem"></div>
+      <div class="muted" id="tyHint" style="font-size:12px;margin-top:6px"></div>
+      <div class="row" id="tyPlay" style="margin-top:12px">
+        <button class="btn sm" onclick="tySay()">🔊 もう一度聞く</button>
+        <button class="btn ghost sm" onclick="tySay(0.7)">🐢 ゆっくり</button>
+        <button class="linkbtn" id="tyShowText" onclick="tyShowText()">文字で見る</button>
+      </div>
+      <div class="choices" id="tyChoices"></div>
+      <fieldset id="tyConf" class="hidden" style="margin-top:14px;border:1px solid #dfe2ea;border-radius:12px;padding:10px">
+        <legend style="padding:0 6px">この答えに自信はありますか？</legend>
+        <div class="row" style="gap:8px">
+          <button type="button" class="btn sm" onclick="tySure(true)">自信あり</button>
+          <button type="button" class="btn ghost sm" onclick="tySure(false)">自信なし</button>
+        </div>
+      </fieldset>
+      <div class="explain hidden" id="tyExplain"></div>
+      <div id="tyNextWrap" class="hidden" style="margin-top:18px"><button class="btn" onclick="tyNext()">次へ →</button></div>
+    </div>
+    <div id="tyDone" class="hidden">
+      <h1>今日の練習が終わりました 🎉</h1>
+      <div class="note" id="tyDoneMsg" style="font-size:14.5px"></div>
+      <div class="row" style="margin-top:18px">
+        <button class="btn sm" onclick="startTadoku()">多読を1本読む →</button>
+        <button class="btn ghost sm" onclick="startMap()">記録を見る</button>
+        <button class="btn ghost sm" onclick="show('s-intro')">最初の画面へ</button>
+      </div>
+    </div>
   </section>
 
   <!-- ===== TEST ===== -->
@@ -225,6 +276,7 @@
     <div class="mp-next hidden" id="rMapNote" style="margin-top:20px"></div>
     <div style="margin-top:22px" id="studyBtnWrap">
       <button class="btn" onclick="startStudy()">弱点を重点学習する →</button>
+      <div class="stat" style="margin-top:8px">ここでやめても大丈夫です。この項目は「今日の練習」に少しずつ出ます。</div>
     </div>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost sm" onclick="startMap()">英語の地図を見る</button>
@@ -276,7 +328,7 @@
   <!-- ===== STUDY DONE ===== -->
   <section id="s-done" class="card hidden">
     <h1>重点学習が完了しました 🎉</h1>
-    <p class="muted">弱点スキルを聞いて意味をつかみ、復習した項目はこの練習で2回正解しました。日をあけてもう一度診断すると、覚えているかを確かめられます。</p>
+    <p class="muted">弱点スキルを聞いて意味をつかみ、復習した項目はこの練習で2回正解しました。明日からの「今日の練習」で、日をあけて覚えているかを確かめます。</p>
     <div class="row" style="margin-top:18px">
       <button class="btn sm" onclick="startMap()">英語の地図を見る →</button>
       <button class="btn ghost sm" onclick="showResult()">← 結果にもどる</button>
@@ -331,7 +383,8 @@
     <h2 style="margin-top:22px">バッジ</h2>
     <div class="mp-badges" id="mpBadges"></div>
     <div class="row" style="margin-top:20px">
-      <button class="btn sm" onclick="startTest()">文法の診断で地図を広げる →</button>
+      <button class="btn sm" id="mpToday" onclick="startToday()">今日の練習 →</button>
+      <button class="btn ghost sm" onclick="startTest()">文法の診断で地図を広げる</button>
       <button class="btn ghost sm" onclick="show('s-intro');mapIntroRender()">最初の画面へ</button>
     </div>
     <div style="margin-top:16px"><button class="linkbtn" onclick="mapReset()">地図の記録を消す</button></div>
@@ -449,7 +502,7 @@
     </div>
   </section>
 
-  <div class="foot">英語理解度 診断テスト（試作版）· 記録はこのブラウザの中だけに残ります</div>
+  <div class="foot">問題と文章は AI が作ったもので、専門家の確認はまだ受けていません · 記録はこのブラウザの中だけに残ります</div>
 </div>
 
 <script src="data.js"></script>
@@ -581,11 +634,12 @@ function reset(){
 /* ============ 画面切替 ============ */
 function show(id){
   if(typeof CAN_SPEAK!=='undefined' && CAN_SPEAK) speechSynthesis.cancel();
-  ['s-intro','s-test','s-result','s-listen','s-study','s-done','s-reading','s-rresult','s-tadoku','s-map','s-vocab','s-vsize','s-vsresult'].forEach(x=>{
+  ['s-intro','s-test','s-result','s-listen','s-study','s-done','s-reading','s-rresult','s-tadoku','s-map','s-vocab','s-vsize','s-vsresult','s-check','s-today'].forEach(x=>{
     document.getElementById(x).classList.toggle('hidden', x!==id);
   });
   const h=document.getElementById('homeLink'); if(h) h.classList.toggle('hidden', id==='s-intro');
   window.scrollTo({top:0,behavior:'smooth'});
+  if(id==='s-intro') homeRender();
 }
 // どの画面からも最初の画面へもどる。診断の途中なら、やり直しになることを確かめる
 function goHome(){
@@ -844,7 +898,7 @@ function computeResult(){
   try{
     for(const [skill,a] of latestGrammarAnswers()){
       mapMark(skill, !a.correct?'learning':a.confident?'known':'unsure',
-        !a.correct?'診断で不正解':a.confident?'診断で自信あり・正解':'診断で正解・自信なし', true);
+        !a.correct?'診断で不正解':a.confident?'診断で自信あり・正解':'診断で正解・自信なし', true, a.q);
     }
     mapActive();
   }catch(e){}
@@ -1086,10 +1140,12 @@ const vocabReady=(async()=>{ try{ const d=await loadData('vocab'); if(Array.isAr
 // 最初の画面の注記：読み込めたデータの数
 Promise.all([bankReady, listenReady, readingReady, tadokuReady, vocabReady]).then(()=>{
   const n=byId('bankNote'); if(!n) return;
+  const err=t=>{ const e=byId('dataErr'); e.textContent=t; e.classList.remove('hidden'); };
   const ok = BANK.length>48 && LISTEN.length && READING.length && TADOKU.length && VOCAB.length;
+  if(!ok) err('データ（data.js）が読み込めませんでした。index.html と同じフォルダに data.js を置いてください。いまは文法の診断だけが、見本の48問で動きます。');
   n.textContent = ok
     ? `文法 ${BANK.length}問・聞く問題 ${LISTEN.length}本・読解と多読の文章 ${READING.length+TADOKU.length}本・単語と熟語 ${VOCAB.length.toLocaleString('en-US')}個を読み込みました。問題と文章は AI が作ったもので、英語の専門家の確認はまだ受けていません。`
-    : 'データ（data.js）が読み込めませんでした。index.html と同じフォルダに data.js を置いてください。いまは文法の診断だけが、見本の48問で動きます。';
+    : 'データが読み込めませんでした。';
 });
 const VC_KEY='ed_vocab_v1', VC_N=10;
 function vcLoad(){
@@ -1220,9 +1276,7 @@ function vcStart(){
   if(VC.level===0 && !metItems().length) VC.level=vcRecommended();
   const m=vcLoad(), all=vcDeck(VC.level);
   const grp=b=>shuffle(all.filter(x=>vcBox(m,x.id)===b));
-  // 新しい語は、よく出る順（NGSL の順位）に出す。順位のない語と熟語は、その間にばらばらに混ぜる
-  const key=new Map(), maxR=Math.max(1000, ...all.map(x=>x.ngsl||0));
-  const wrong=grp(0), once=grp(1), fresh=grp(-1).map(x=>{ key.set(x, x.ngsl || Math.random()*maxR); return x; }).sort((a,b)=>key.get(a)-key.get(b));
+  const wrong=grp(0), once=grp(1), fresh=vcFresh(all, m);
   const old=all.filter(x=>vcBox(m,x.id)>=2).sort((a,b)=>String(m.s[a.id].at).localeCompare(String(m.s[b.id].at)));
   const pick=[...wrong.slice(0,4), ...once.slice(0,3)];
   for(const x of [...fresh, ...wrong.slice(4), ...once.slice(3), ...old]){ if(pick.length>=VC_N) break; pick.push(x); }
@@ -1230,6 +1284,11 @@ function vcStart(){
   VC.i=0; VC.ok=0; VC.newKnown=0;
   byId('vcQuiz').classList.remove('hidden'); byId('vcDone').classList.add('hidden');
   vcRenderChips(); vcServe();
+}
+// まだ出ていない語を、よく出る順（NGSL の順位）に並べる。順位のない語と熟語は、その間にばらばらに混ぜる
+function vcFresh(all, m){
+  const key=new Map(), maxR=Math.max(1000, ...all.map(x=>x.ngsl||0));
+  return shuffle(all.filter(x=>vcBox(m,x.id)===-1)).map(x=>{ key.set(x, x.ngsl || Math.random()*maxR); return x; }).sort((a,b)=>key.get(a)-key.get(b));
 }
 function vcServe(){
   if(VC.i>=VC.queue.length){ vcFinish(); return; }
@@ -1246,18 +1305,26 @@ function vcSay(){ if(VC.cur) speak(VC.cur.en, 0.85); }
 function vcAnswer(picked, btn){
   const x=VC.cur, correct=picked===0;                 // 0 番目が正解（表示順は renderChoices が混ぜる）
   markChoices(byId('vcChoices'), 0, picked, btn);
-  const m=vcLoad(); m.s=m.s||{}; const before=vcBox(m,x.id);
-  const box = correct ? Math.min(3, Math.max(0,before)+1) : 0;
-  m.s[x.id]={box, at:todayStr()}; vcSave(m);
+  const {before,box}=vcRecord(x, correct, 3);
   if(correct) VC.ok++; if(box>=2 && before<2) VC.newKnown++;
+  byId('vcExplain').innerHTML=vcExplainHtml(x, correct);
+  byId('vcExplain').classList.remove('hidden'); byId('vcNextWrap').classList.remove('hidden');
+  if(x.ex) speak(x.ex, 0.9); mapActive(); vcRenderChips();
+}
+// 答えを記録する。top は、この練習で上げられる箱の上限（日をあけた「今日の練習」だけが 4・5 まで上げる）
+function vcRecord(x, correct, top){
+  const m=vcLoad(); m.s=m.s||{}; const before=vcBox(m,x.id), b=Math.max(0,before);
+  const box = correct ? Math.max(b, Math.min(top, b+1)) : 0;
+  m.s[x.id]={box, at:todayStr()}; vcSave(m);
+  return {before, box};
+}
+function vcExplainHtml(x, correct){
   const t=esc(x.ex), met=x.kind==='met';
   const btns = CAN_SPEAK ? `<button class="say-btn" data-t="${t}" onclick="speak(this.dataset.t)">🔊 ${met?'この文':'例文'}</button><button class="say-btn" data-t="${t}" onclick="speak(this.dataset.t,0.7)">🐢 ゆっくり</button>` : '';
   // 読んだ文章の語は、例文の代わりに「その語が出てきた文」と出どころを見せる
   const exBlock = !x.ex ? '' :
     `<div class="vc-ex"><div class="say-lab">${met?'出てきた文':'例文'}</div><div class="say-row"><span class="say-en">${t}</span>${btns}</div><div class="tr">${esc(met ? (x.from?x.from+' より':'') : x.ex_ja)}</div></div>`;
-  byId('vcExplain').innerHTML=(correct?'✅ 正解。':'❌ 不正解。 ')+`<b>${esc(x.en)}</b>＝${esc(x.ja)}`+(x.note?`<div class="tr"><b>注意</b>　${esc(x.note)}</div>`:'')+exBlock;
-  byId('vcExplain').classList.remove('hidden'); byId('vcNextWrap').classList.remove('hidden');
-  if(x.ex) speak(x.ex, 0.9); mapActive(); vcRenderChips();
+  return (correct?'✅ 正解。':'❌ 不正解。 ')+`<b>${esc(x.en)}</b>＝${esc(x.ja)}`+(x.note?`<div class="tr"><b>注意</b>　${esc(x.note)}</div>`:'')+exBlock;
 }
 function vcNext(){ stopSpeak(); VC.i++; vcServe(); }
 function vcFinish(){
@@ -1646,18 +1713,51 @@ function mapLoad(){
 }
 function mapSave(m){ try{ localStorage.setItem(MAP_KEY, JSON.stringify(m)); }catch(e){} }
 function todayStr(d){ d=d||new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function addDays(day, n){ const [y,m,d]=day.split('-').map(Number); return todayStr(new Date(y, m-1, d+n)); }
+function mdText(day){ return Number(day.slice(5,7))+'/'+Number(day.slice(8,10)); }
+function isDay(d){ return typeof d==='string' && /^\d{4}-\d\d-\d\d$/.test(d); }
+// 日をあけた復習：確認済みの項目は、翌日 → 3日後 → 7日後 → 21日後 → 60日後 と、正解するたびに間をのばす。
+// n＝間の段階、due＝次に確かめる日。旧版の記録には無いので、記録の内容から決める
+const GAP=[1,3,7,21,60];
+function mapN(r){ return Number.isInteger(r.n) ? Math.min(GAP.length-1, Math.max(0,r.n)) : r.st!=='known' || /重点学習/.test(r.how||'') ? 0 : 2; }
+function mapDue(r){
+  if(isDay(r.due)) return r.due;
+  const at=isDay(r.at) ? r.at : todayStr();
+  return r.st==='known' ? addDays(at, GAP[mapN(r)]) : at;      // 要復習と自信なしは、すぐ練習に出す
+}
+// 「今日の練習」の答えを記録する。要復習と自信なしは、別の日に2回正解すると確認済みになる
+function mapReview(skill, correct, q, sure){
+  const m=mapLoad(); m.s=m.s||{}; const t=todayStr(), cur=m.s[skill]||{st:'none'}, was=cur.st, fresh=new Set(m.fresh||[]);
+  const r={st:was, at:t, how:'', lv:q.lv, seen:seenAdd(cur.seen, q.id)};
+  if(!correct){ r.st='learning'; r.n=0; r.ok=0; r.due=addDays(t,1); r.how='今日の練習で不正解'; }
+  else if(was==='none'){            // 未出題だった項目：自信ありで正解なら確認済み、自信なしなら明日もう一度
+    r.st=sure?'known':'unsure'; r.n=sure?2:0; r.due=addDays(t, sure?GAP[2]:1); r.how=sure?'今日の練習で自信あり・正解':'今日の練習で正解・自信なし'; if(!sure) r.ok=1;
+  }
+  else if(was==='known'){ r.n=Math.min(GAP.length-1, mapN(cur)+1); r.due=addDays(t, GAP[r.n]); r.how='日をあけて正解'; }
+  else {
+    r.ok=(Number(cur.ok)||0)+1;
+    if(r.ok>=2){ r.st='known'; r.n=1; r.due=addDays(t, GAP[1]); r.how='別の日に2回正解'; delete r.ok; }
+    else { r.n=0; r.due=addDays(t,1); r.how='今日の練習で1回正解'; }
+  }
+  if(r.st!=='known') fresh.delete(skill); else if(was!=='known') fresh.add(skill);
+  m.s[skill]=r; m.fresh=[...fresh]; mapSave(m);
+  return {was, rec:r};
+}
+function seenAdd(seen, id){ return [...(Array.isArray(seen)?seen:[]).filter(x=>x!==id), id].slice(-8); }
 // 地図に並べるスキル（バンクの各スキルを、いちばん最初に出てくる学年の輪に置く）
 function mapSkills(){
   const m={};
   BANK.forEach(q=>{ const k=q.skill||q.cat; if(!m[k] || q.lv<m[k].lv) m[k]={skill:k, cat:q.cat, lv:q.lv}; });
   return Object.values(m).filter(x=>MP_CATS.includes(x.cat));
 }
-function mapMark(skill, state, how, fromDiagnosis=false){
+function mapMark(skill, state, how, fromDiagnosis=false, q=null){
   if(!skill) return;
   const m=mapLoad(); m.s=m.s||{};
   const cur=m.s[skill];
   if(cur && !fromDiagnosis && MP_RANK[cur.st]>=MP_RANK[state]) return;
-  m.s[skill]={st:state, at:todayStr(), how:how||''};
+  const rec=m.s[skill]={st:state, at:todayStr(), how:how||''};
+  if(state==='known' && cur?.st==='known') rec.n=Math.max(mapN(cur), 2);      // すでに間がのびている項目は、短くしない
+  if(q){ rec.lv=q.lv; rec.seen=seenAdd(cur?.seen, q.id); }
   if(state==='known' && cur?.st!=='known'){
     m.fresh=m.fresh||[]; if(!m.fresh.includes(skill)) m.fresh.push(skill);
   } else if(state!=='known' && m.fresh){
@@ -1687,11 +1787,13 @@ async function mapIntroRender(){
   await bankReady;
   const SKL=mapSkills(), m=mapLoad(), k=SKL.filter(s=>mapState(s,m)==='known').length;
   const el=document.getElementById('mpIntroSub'); if(!el) return;
-  if(k) el.textContent=`確認済みのスキル ${k} / ${SKL.length}（${Math.round(k/SKL.length*100)}%）${(m.fresh||[]).length?`・新しく塗れた ${(m.fresh||[]).length}マス`:''}`;
+  const cnt=st=>SKL.filter(s=>mapState(s,m)===st).length, u=cnt('unsure'), w=cnt('learning');
+  if(k||u||w) el.textContent=`確認済み ${k}・自信なし ${u}・要復習 ${w}（全${SKL.length}項目）`;
 }
 async function startMap(){ await bankReady; show('s-map'); mapRender(); }
 function mapRender(){
   const SKL=mapSkills(), m=mapLoad(), fresh=new Set(m.fresh||[]);
+  byId('mpToday').classList.toggle('hidden', !Object.keys(m.s||{}).length);
   const svg=document.getElementById('mpSvg'), cx=280, cy=280, r0=34, dr=38, W=2*Math.PI/MP_CATS.length;
   // せまい画面では、分野と学年の字を大きくする（画面上で約10px・8px になるように）
   const sc=(svg.getBoundingClientRect().width||620)/660, fCat=Math.min(22, Math.max(13, Math.round(10.5/sc))), fLv=Math.min(18, Math.max(10, Math.round(8.5/sc)));
@@ -1722,7 +1824,7 @@ function mapRender(){
     svg.querySelectorAll('path.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel');
     const sk=SKL.find(s=>s.skill===el.dataset.skill), st=mapState(sk,m), rec=m.s&&m.s[sk.skill];
     const lab={known:'確認済み',learning:'要復習',unsure:'自信なし',none:'未出題'}[st];
-    document.getElementById('mpInfo').innerHTML=`<b>${esc(sk.cat)}・${LEVELS[sk.lv].grade}「${esc(sk.skill)}」</b>　${lab}${rec&&rec.at?`（${rec.at.slice(5).replace('-','/')}・${esc(rec.how||'記録')}）`:''}`;
+    document.getElementById('mpInfo').innerHTML=`<b>${esc(sk.cat)}・${LEVELS[sk.lv].grade}「${esc(sk.skill)}」</b>　${lab}${rec&&rec.at?`（${rec.at.slice(5).replace('-','/')}・${esc(rec.how||'記録')}）`:''}${rec?`<br><span class="stat">${mapDue(rec)<=todayStr()?'今日の練習に出ます（1日6項目ずつ）':'次に確かめる日：'+mdText(mapDue(rec))}</span>`:'<br><span class="stat">今日の練習に、少しずつ出ます</span>'}`;
   });
   // 数字
   const known=SKL.filter(s=>mapState(s,m)==='known'), total=SKL.length;
@@ -1740,7 +1842,7 @@ function mapRender(){
     const rest=SKL.filter(s=>s.lv===L && mapState(s,m)!=='known');
     if(rest.length){
       const lrn=rest.filter(s=>['learning','unsure'].includes(mapState(s,m))).slice(0,3).map(s=>'「'+esc(s.skill)+'」');
-      msg=`🎯 あと <b>${rest.length}個</b> で${LEVELS[L].grade}の輪が一周つながります。`+(lrn.length?`<br>復習の候補：${lrn.join('・')}（重点学習で塗れます）`:'<br>文法の診断で、この輪の問題に答えてみましょう。');
+      msg=`🎯 あと <b>${rest.length}個</b> で${LEVELS[L].grade}の輪が一周つながります。`+(lrn.length?`<br>復習の候補：${lrn.join('・')}（今日の練習に出ます）`:'<br>未出題の項目は、今日の練習に少しずつ出ます。');
       break;
     }
   }
@@ -1761,6 +1863,159 @@ function mapReset(){
   mapRender(); mapIntroRender();
 }
 try{ mapIntroRender(); }catch(e){}
+
+/* ============ 今日の練習 ============ */
+// 文法は1日6項目、単語は1日10個まで。文法は、期限が来た項目（要復習・自信なし・忘れかけたころの確認済み）から出し、
+// 空きがあれば、未出題の項目を1日3つまで足す。未出題の項目だけは、診断と同じように自信も聞く。
+// 答えるたびに記録するので、途中でやめても続きから始められる。'ed_today_v1'＝今日やった数 {d, g:文法, v:単語, f:うち初めての文法}
+const TY_KEY='ed_today_v1', TY_G=6, TY_NEW=3, TY_V=10;
+const VC_GAP=[1,1,3,7,21,60];      // 単語の箱（まちがえた・1回正解・覚えた…）ごとの、次に出すまでの日数
+const TY_WEAK=r=>r.st==='learning'||r.st==='unsure';
+let TY={};
+function tyLog(){ const r=lsObj(TY_KEY), t=todayStr(), n=v=>Math.max(0,Number(v)||0), on=r.d===t; return {d:t, g:on?n(r.g):0, v:on?n(r.v):0, f:on?n(r.f):0}; }
+function tyCountUp(k){ const l=tyLog(); l[k]++; try{ localStorage.setItem(TY_KEY, JSON.stringify(l)); }catch(e){} }
+function vcDue(e){ return isDay(e.at) ? addDays(e.at, VC_GAP[Math.min(VC_GAP.length-1, Math.max(0,e.box))]) : todayStr(); }
+// 今日出す文法項目。要復習・自信なしを先にしつつ、確認済みの復習にも2つまで場所を残す
+function tyGram(){
+  const m=mapLoad(), t=todayStr(), lv=new Map(mapSkills().map(s=>[s.skill,s.lv])), n=Math.max(0, TY_G-tyLog().g);
+  const due=Object.entries(m.s||{}).filter(([k,r])=>lv.has(k) && mapDue(r)<=t).map(([k,r])=>({skill:k, r, due:mapDue(r), lv:lv.get(k)}))
+    .sort((a,b)=>a.due.localeCompare(b.due) || a.lv-b.lv);
+  const weak=due.filter(x=>x.r.st!=='known'), known=due.filter(x=>x.r.st==='known');
+  const w=Math.max(0, n-Math.min(2,known.length)), pick=[...weak.slice(0,w), ...known.slice(0,2)];
+  const out=[...pick, ...weak.slice(w), ...known.slice(2)].slice(0,n);
+  // 未出題は、推定学年に近い項目から
+  const g=lsLevel('ed_gram_level')||1, room=Math.min(n-out.length, Math.max(0, TY_NEW-tyLog().f));
+  const yet=[...lv].filter(([k])=>!(m.s&&m.s[k])).sort((a,b)=>Math.abs(a[1]-g)-Math.abs(b[1]-g) || a[1]-b[1]);
+  return [...out, ...yet.slice(0,Math.max(0,room)).map(([k,L])=>({skill:k, r:{st:'none', lv:L}, lv:L}))];
+}
+// 今日出す単語。復習は7個まで。残りは、読んだ文章の語と、おすすめの学年の新しい語
+function tyVocab(){
+  const m=vcLoad(), t=todayStr(), n=Math.max(0, TY_V-tyLog().v); if(!n || !VOCAB.length) return [];
+  const met=metItems(), box=x=>vcBox(m,x.id), rec=vcRecommended();
+  const rev=[...met, ...VOCAB].filter(x=>box(x)>=0 && vcDue(m.s[x.id])<=t).sort((a,b)=>Math.min(2,box(a))-Math.min(2,box(b)) || vcDue(m.s[a.id]).localeCompare(vcDue(m.s[b.id])));
+  const pick=rev.slice(0, Math.min(n,7)), add=xs=>{ for(const x of xs){ if(pick.length>=n) break; if(!pick.includes(x)) pick.push(x); } };
+  add(met.filter(x=>box(x)<0));
+  for(const L of [1,2,3,4,5,6].sort((a,b)=>(a<rec)-(b<rec) || a-b)){ if(pick.length>=n) break; add(vcFresh(vcDeck(L), m)); }
+  add(rev);
+  return pick;
+}
+// その文法の例文を選ぶ。まだ見ていないもの → 前に見てから間のあいたもの。答えた学年より難しい例文は、ほかに無いときだけ
+function lineKey(t){ return String(t).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function tyPickQ(skill, r, used, lines){
+  const ok=q=>!used.has(q.id) && !lines.has(lineKey(fullSentence(q))), all=shuffle(BANK.filter(q=>grammarSkill(q)===skill));
+  const cap=r.lv||6, seen=Array.isArray(r.seen)?r.seen:[], order=q=>seen.indexOf(q.id);
+  const pool=all.filter(q=>ok(q)&&q.lv<=cap), rest=pool.length?pool:all.filter(ok);
+  return (rest.length?rest:all).sort((a,b)=>order(a)-order(b))[0]||null;
+}
+async function startToday(){
+  await Promise.all([bankReady, listenReady, vocabReady, tadokuReady, readingReady]);
+  const used=new Set(), lines=new Set(), listen=[], gram=[];
+  tyGram().forEach(({skill,r})=>{
+    // 要復習と自信なしは、先に英文を聞いて意味をつかむ（4項目まで）
+    if(TY_WEAK(r) && listen.length<4){
+      const xs=shuffle(LISTEN.filter(x=>x.skill===skill)), x=xs.find(x=>x.level===r.lv)||xs[0];
+      if(x){ listen.push({k:'listen', x, skill}); lines.add(lineKey(x.en)); }
+    }
+    const q=tyPickQ(skill, r, used, lines);
+    if(q){ used.add(q.id); lines.add(lineKey(fullSentence(q))); gram.push({k:'gram', q, skill, first:r.st==='none'}); }
+  });
+  const a=[...shuffle(listen), ...shuffle(gram)], b=shuffle(tyVocab()).map(x=>({k:'vocab', x})), queue=[];
+  for(let i=0,j=0; i<a.length||j<b.length;) queue.push(j>=b.length || (i<a.length && i*b.length<=j*a.length) ? a[i++] : b[j++]);   // 文法と単語を交互に混ぜる
+  if(!queue.length){ startVocab(); return; }
+  TY={queue, i:0, n:0, ok:0, used, lines, known:[], again:new Set(), words:0, cur:null};
+  byId('tyQuiz').classList.remove('hidden'); byId('tyDone').classList.add('hidden');
+  show('s-today'); tyServe();
+}
+function tyServe(){
+  if(TY.i>=TY.queue.length){ tyFinish(); return; }
+  const it=TY.cur=TY.queue[TY.i], L=it.k==='listen', V=it.k==='vocab', stem=byId('tyStem');
+  byId('tyKind').textContent=(it.retry?'もう一度・':'')+(L?'聞いて意味を選ぶ':V?(it.x.kind==='idiom'?'熟語':'単語'):it.first&&!it.retry?'はじめての文法':'文法');
+  byId('tyCount').textContent=`${TY.i+1} / ${TY.queue.length}`;
+  byId('tyBar').style.width=Math.round(TY.i/TY.queue.length*100)+'%';
+  if(it.k==='gram') stem.innerHTML=it.q.q.replace('___','<span class="blank">?</span>'); else stem.textContent=it.x.en;
+  stem.classList.toggle('hidden', L && CAN_SPEAK);
+  byId('tyHint').textContent = L ? (CAN_SPEAK?'英文を聞いて、意味を選んでください。':'英文の意味を選んでください。') : V ? '意味を選んでください。' : `分野: ${it.q.cat}`;
+  byId('tyPlay').classList.toggle('hidden', it.k==='gram' || !CAN_SPEAK);
+  byId('tyShowText').classList.toggle('hidden', !L);
+  const ch = L ? it.x.choices : V ? [it.x.ja, ...(it.x.distractors||metDistractors(it.x))] : it.q.ch;
+  TY.pending=null; byId('tyConf').classList.add('hidden');
+  renderChoices(byId('tyChoices'), ch, it.first&&!it.retry ? tyChoose : tyAnswer);
+  const ex=byId('tyExplain'); ex.innerHTML=''; ex.classList.add('hidden'); byId('tyNextWrap').classList.add('hidden');
+  window.scrollTo({top:0});
+  if(L) setTimeout(()=>{ if(TY.cur===it && !byId('s-today').classList.contains('hidden')) speak(it.x.en); }, 250);
+}
+function tySay(rate){ if(TY.cur && TY.cur.x) speak(TY.cur.x.en, rate); }
+function tyShowText(){ byId('tyStem').classList.remove('hidden'); byId('tyShowText').classList.add('hidden'); }
+// はじめての文法：答えを選んでから、自信を選ぶと答え合わせ
+function tyChoose(picked, btn){
+  TY.pending={picked,btn};
+  [...byId('tyChoices').children].forEach(el=>el.setAttribute('aria-pressed', String(el===btn)));
+  byId('tyConf').classList.remove('hidden'); byId('tyConf').scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+function tySure(sure){
+  if(!TY.pending) return;
+  const {picked,btn}=TY.pending; TY.pending=null;
+  byId('tyConf').classList.add('hidden'); tyAnswer(picked, btn, sure);
+}
+function tyAnswer(picked, btn, sure){
+  const it=TY.cur, ans = it.k==='listen' ? it.x.answer : it.k==='vocab' ? 0 : it.q.a, correct=picked===ans;
+  markChoices(byId('tyChoices'), ans, picked, btn);
+  let html='', note='';
+  if(it.k==='listen'){
+    byId('tyStem').classList.remove('hidden'); byId('tyShowText').classList.add('hidden');
+    html=(correct?'✅ 正解。':'❌ 不正解。 ')+`意味：<b>${esc(it.x.choices[ans])}</b>`+(it.x.point?`<br>${it.x.point}`:'');
+    if(!correct) speak(it.x.en, 0.8);
+  } else if(it.k==='vocab'){
+    html=vcExplainHtml(it.x, correct);
+    if(!it.retry){ vcRecord(it.x, correct, 5); tyCountUp('v'); TY.words++; }
+    if(it.x.ex) speak(it.x.ex, 0.9);
+  } else {
+    const q=it.q;
+    html=(correct?'✅ 正解。':'❌ 不正解。 ')+q.exp+jaLine(q)+(correct?'':sayBlock(fullSentence(q)));
+    if(!it.retry){
+      const {was,rec}=mapReview(it.skill, correct, q, sure); tyCountUp('g'); if(it.first) tyCountUp('f');
+      if(rec.st==='known' && was!=='known') TY.known.push(it.skill);
+      if(rec.st!=='known') TY.again.add(it.skill);
+      note = rec.st!=='known' ? (correct?'明日も正解すると「確認済み」になります。':'明日もう一度出します。') : (was!=='known'?'「確認済み」になりました。':'')+`次は ${mdText(rec.due)} に確かめます。`;
+    }
+    if(!correct) speak(fullSentence(q));
+  }
+  if(!it.retry){ TY.n++; if(correct) TY.ok++; }
+  // まちがえた文法と単語は、最後に1回だけもう一度出す（文法は、できるだけ別の例文）
+  if(!correct && !it.retry && it.k!=='listen'){
+    const again={...it, retry:true};
+    if(it.k==='gram'){ const q=tyPickQ(it.skill, {lv:it.q.lv, seen:[it.q.id]}, TY.used, TY.lines); if(q){ again.q=q; TY.used.add(q.id); TY.lines.add(lineKey(fullSentence(q))); } }
+    TY.queue.push(again);
+  }
+  mapActive();
+  const ex=byId('tyExplain'); ex.innerHTML=html+(note?`<div class="tr"><b>${esc(it.skill)}</b>　${note}</div>`:''); ex.classList.remove('hidden');
+  byId('tyNextWrap').classList.remove('hidden');
+  byId('tyNextWrap').scrollIntoView({block:'nearest', behavior:'smooth'});
+}
+function tyNext(){ if(byId('tyNextWrap').classList.contains('hidden')) return; stopSpeak(); TY.i++; tyServe(); }
+function tyFinish(){
+  TY.cur=null;
+  const list=a=>a.map(k=>'「'+esc(k)+'」').join('・'), out=[`正解 <b>${TY.ok} / ${TY.n}</b>・${mapStreak(mapLoad().days)}日続いています。`];
+  if(TY.known.length) out.push(`新しく確認済み：${list(TY.known)}`);
+  if(TY.again.size) out.push(`明日もう一度：${list([...TY.again])}`);
+  if(!tyGramAny()) out.push('文法は全項目を確かめました。忘れかけたころに、また出します。');
+  byId('tyDoneMsg').innerHTML=out.join('<br>');
+  byId('tyQuiz').classList.add('hidden'); byId('tyDone').classList.remove('hidden');
+  window.scrollTo({top:0});
+}
+function tyGramAny(){ const lim=addDays(todayStr(),2), s=mapLoad().s||{}; return mapSkills().some(x=>!s[x.skill]) || Object.values(s).some(r=>mapDue(r)<=lim); }
+// 最初の画面の一番上のボタン：記録がなければ診断、あれば今日の練習、終わっていれば単語の続き
+async function homeRender(){
+  try{ mapIntroRender(); }catch(e){}
+  await Promise.all([bankReady, listenReady, vocabReady]);
+  const b=byId('homeMain'), set=(t,sub,go)=>{ byId('homeMainT').textContent=t; byId('homeMainS').textContent=sub; b.onclick=go; };
+  if(!Object.keys(mapLoad().s||{}).length){ set('まず、文法の診断から →','約10分。どこからやり直すかを見つけます', ()=>startTest()); return; }
+  const g=tyGram(), v=tyVocab(), hear=Math.min(4, g.filter(x=>TY_WEAK(x.r)).length);
+  if(!g.length && !v.length){ set('今日の練習は終わりました ✓','もう少し続けるなら、単語をもう10個', ()=>startVocab()); return; }
+  const min=Math.max(1, Math.round((g.length*30+hear*20+v.length*15)/60));
+  set('今日の練習 →', [g.length?`文法 ${g.length}項目`:'', v.length?`単語 ${v.length}個`:''].filter(Boolean).join('・')+`（約${min}分）`, ()=>startToday());
+}
+homeRender();
 </script>
 </body>
 </html>
