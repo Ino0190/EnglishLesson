@@ -753,16 +753,20 @@ function pickPhaseB(){
 }
 
 function grammarSkill(q){ return q.skill||q.cat; }
+// 項目の判定に使う答え。ふだんは最新の答え。一度でも間違えた項目は、あとで正解しても間違いのほうを残す（要復習のまま）
 function latestGrammarAnswers(){
   const latest=new Map();
-  S.answered.forEach(a=>latest.set(grammarSkill(a.q),a));
+  S.answered.forEach(a=>{
+    const k=grammarSkill(a.q), cur=latest.get(k);
+    if(!cur || cur.correct || !a.correct) latest.set(k,a);
+  });
   return latest;
 }
 function pickConfidenceCheck(){
   if(S.checkedSkills.size>=CONFIDENCE_MAX) return null;
   for(const [skill,a] of latestGrammarAnswers()){
     if(!a.correct || a.confident || S.checkedSkills.has(skill)) continue;
-    const choices=BANK.filter(q=>grammarSkill(q)===skill && !S.used.has(q.id) && q.q!==a.q.q)
+    const choices=shuffle(BANK.filter(q=>grammarSkill(q)===skill && !S.used.has(q.id) && q.q!==a.q.q))   // 診断のたびに違う例文になるように混ぜる
       .sort((x,y)=>Math.abs(x.lv-a.q.lv)-Math.abs(y.lv-a.q.lv));
     if(choices.length){ S.checkedSkills.add(skill); return choices[0]; }
   }
@@ -881,7 +885,7 @@ function showResult(){
       <div class="track"><div class="fill" style="width:${pct}%;background:${col}"></div></div>`;
     bars.appendChild(el);
   });
-  // 出題された項目の最新回答を表示。未出題は推定で埋めない。
+  // 出題された項目の判定を表示（一度でも間違えた項目は要復習）。未出題は推定で埋めない。
   const latest=[...latestGrammarAnswers().values()];
   const rank=a=>!a.correct?0:a.confident?2:1;
   latest.sort((a,b)=>rank(a)-rank(b));
