@@ -36,7 +36,8 @@
   .choice:hover{border-color:var(--accent);background:var(--accent-soft)}
   .choice .key{width:26px;height:26px;border-radius:7px;background:var(--bg);color:var(--sub);
     display:grid;place-items:center;font-size:13px;font-weight:700;flex:0 0 auto}
-  .choice.correct{border-color:var(--ok);background:var(--ok-soft)}
+  .choice[aria-pressed="true"]:not(:disabled){outline:2px solid #4f46e5;outline-offset:1px;background:#eef2ff}
+.choice.correct{border-color:var(--ok);background:var(--ok-soft)}
   .choice.wrong{border-color:var(--ng);background:var(--ng-soft)}
   .choice.correct .key{background:var(--ok);color:#fff}
   .choice.wrong .key{background:var(--ng);color:#fff}
@@ -158,10 +159,10 @@
     </ul>
     <div class="note" id="bankNote">データを読み込んでいます…</div>
     <div class="menu">
-      <button class="btn" onclick="startTest()">文法の診断をはじめる →<span class="sub">12〜15問・約10分。到達レベルと弱点スキルが分かります</span></button>
+      <button class="btn" onclick="startTest()">文法の診断をはじめる →<span class="sub">基本12〜15問＋確認最大3問。復習する項目を見つけます</span></button>
       <button class="btn ghost" onclick="startReading()">読解の診断をはじめる →<span class="sub">短い文章3本・約10分。文章を読む力の弱点が分かります</span></button>
       <button class="btn ghost" onclick="startVsize()">語彙サイズの診断をはじめる →<span class="sub" id="vsIntroSub">最大30問・約5分。知っている単語の数の目安が分かります</span></button>
-      <button class="btn ghost" onclick="startMap()">英語の地図を見る →<span class="sub" id="mpIntroSub">わかったスキルに色がつき、中1から外へ広がっていきます</span></button>
+      <button class="btn ghost" onclick="startMap()">英語の地図を見る →<span class="sub" id="mpIntroSub">出題・練習した項目だけ記録します</span></button>
       <button class="btn ghost" onclick="startVocab()">単語と熟語 →<span class="sub" id="vcIntroSub">意味の4択と例文の読み上げで、1回10個ずつ覚えます</span></button>
       <button class="btn ghost" onclick="startTadoku()">多読（1日1本）→<span class="sub">少しやさしい英文をたくさん読んで、英語に触れる量を増やします</span></button>
     </div>
@@ -192,6 +193,13 @@
     <div class="stem" id="stem"></div>
     <div class="muted" id="qmeta" style="font-size:12px;margin-top:6px"></div>
     <div class="choices" id="choices"></div>
+    <fieldset id="qConfidence" class="hidden" style="margin-top:14px;border:1px solid #dfe2ea;border-radius:12px;padding:10px">
+      <legend style="padding:0 6px">この答えに自信はありますか？</legend>
+      <div class="row" style="gap:8px">
+        <button type="button" class="btn sm" onclick="submitConfidence(true)">自信あり</button>
+        <button type="button" class="btn ghost sm" onclick="submitConfidence(false)">自信なし</button>
+      </div>
+    </fieldset>
     <div class="explain hidden" id="explain"></div>
     <div id="nextWrap" class="hidden" style="margin-top:18px"><button class="btn" onclick="nextQuestion()">次へ →</button></div>
   </section>
@@ -207,12 +215,12 @@
       </div>
     </div>
     <div class="levelmap" id="rMap"></div>
-    <h2 style="margin-top:22px">分野別の理解度</h2>
+    <h2 style="margin-top:22px">分野別の出題結果</h2>
     <div class="bars" id="rBars"></div>
-    <h2 style="margin-top:24px">弱点スキル（細かい項目別）</h2>
+    <h2 style="margin-top:24px">今回出たスキル</h2>
     <div class="muted" id="rSkillNote" style="font-size:12px;margin-bottom:8px"></div>
     <div id="rSkills"></div>
-    <h2 style="margin-top:24px">重点学習リスト（間違えた項目）</h2>
+    <h2 style="margin-top:24px">重点学習リスト（間違い・自信なし）</h2>
     <div class="missed" id="rMissed"></div>
     <div class="mp-next hidden" id="rMapNote" style="margin-top:20px"></div>
     <div style="margin-top:22px" id="studyBtnWrap">
@@ -268,7 +276,7 @@
   <!-- ===== STUDY DONE ===== -->
   <section id="s-done" class="card hidden">
     <h1>重点学習が完了しました 🎉</h1>
-    <p class="muted">弱点スキルを聞いて意味をつかみ、間違えていた項目をすべて「習得」まで持っていきました。日をあけてもう一度診断すると、覚えているかを確かめられます。</p>
+    <p class="muted">弱点スキルを聞いて意味をつかみ、復習した項目はこの練習で2回正解しました。日をあけてもう一度診断すると、覚えているかを確かめられます。</p>
     <div class="row" style="margin-top:18px">
       <button class="btn sm" onclick="startMap()">英語の地図を見る →</button>
       <button class="btn ghost sm" onclick="showResult()">← 結果にもどる</button>
@@ -311,12 +319,12 @@
   <!-- ===== MAP (英語の地図) ===== -->
   <section id="s-map" class="card hidden">
     <div class="topbar"><span class="pill">英語の地図</span><span class="stat" id="mpStreak"></span></div>
-    <div class="muted" style="font-size:13px">真ん中が中1、外の輪ほど高3。9つの分野が扇に分かれています。わかったスキルに色がつき、中心から外へ広がっていきます。</div>
+    <div class="muted" style="font-size:13px">真ん中が中1、外の輪ほど高3。9つの分野が扇に分かれています。答えた項目だけに色がつきます。学年の推定だけでは色を塗りません。</div>
     <div class="mp-hud" id="mpHud"></div>
     <svg id="mpSvg" viewBox="-50 -20 660 600" width="100%" style="max-width:620px;display:block;margin:0 auto"></svg>
     <div class="mp-legend">
-      <span><i style="background:#4f46e5"></i>わかった（色は分野ごと）</span><span><i style="background:#c7c9f5"></i>練習中</span>
-      <span><i style="background:#dfe2ea"></i>まだ</span><span><i style="background:#fff;box-shadow:0 0 0 2px #f59e0b"></i>今回塗れた</span>
+      <span><i style="background:#4f46e5"></i>確認済み（色は分野ごと）</span><span><i style="background:#fbbf24"></i>自信なし</span><span><i style="background:#c7c9f5"></i>要復習</span>
+      <span><i style="background:#dfe2ea"></i>未出題</span><span><i style="background:#fff;box-shadow:0 0 0 2px #f59e0b"></i>今回塗れた</span>
     </div>
     <div class="note" id="mpInfo" style="margin-top:12px">扇の一つに触れると、そのスキルの名前と状態が出ます。</div>
     <div class="mp-next" id="mpNext"></div>
@@ -566,7 +574,7 @@ function reset(){
     lo:1, hi:6, achieved:0, phase:'A',
     blockLevel:3, blockAsked:0, blockCorrect:0,
     used:new Set(), seenCat:{}, answered:[], qn:0,
-    current:null, scanQueue:null
+    current:null, pending:null, checkedSkills:new Set()
   };
 }
 
@@ -697,12 +705,19 @@ function serveNext(){
       finishPhaseA(); return;
     }
     render(blockBuffer[S.blockAsked]);
-  } else { // phase B: 分野スキャン → 境界の確認（12〜15問で終了）
+  } else if(S.phase==='B'){ // 分野スキャンと境界確認
     const next = pickPhaseB();
-    if(!next){ finishTest(); return; }
-    render(next);
+    if(next){ render(next); return; }
+    S.phase='C';
+    serveNext();
+  } else if(S.phase==='C'){
+    const next=pickConfidenceCheck();
+    if(next){ render(next); return; }
+    S.phase='done';
+    finishTest();
   }
 }
+const CONFIDENCE_MAX=3;
 const MIN_Q = 12, MAX_Q = 15;   // 診断の長さ：最低12問・最大15問
 function finishPhaseA(){
   S.phase='B'; S.checkTurn=0;
@@ -737,15 +752,36 @@ function pickPhaseB(){
   return null;
 }
 
+function grammarSkill(q){ return q.skill||q.cat; }
+function latestGrammarAnswers(){
+  const latest=new Map();
+  S.answered.forEach(a=>latest.set(grammarSkill(a.q),a));
+  return latest;
+}
+function pickConfidenceCheck(){
+  if(S.checkedSkills.size>=CONFIDENCE_MAX) return null;
+  for(const [skill,a] of latestGrammarAnswers()){
+    if(!a.correct || a.confident || S.checkedSkills.has(skill)) continue;
+    const choices=BANK.filter(q=>grammarSkill(q)===skill && !S.used.has(q.id) && q.q!==a.q.q)
+      .sort((x,y)=>Math.abs(x.lv-a.q.lv)-Math.abs(y.lv-a.q.lv));
+    if(choices.length){ S.checkedSkills.add(skill); return choices[0]; }
+  }
+  return null;
+}
+function needsGrammarReview(){
+  return [...latestGrammarAnswers().values()].filter(a=>!a.correct || !a.confident);
+}
 function render(q){
-  S.current=q; S.used.add(q.id); S.qn++;
-  document.getElementById('phaseLabel').textContent = S.phase==='A' ? '境界さがし（二分探索）' : (S.bStep==='check' ? '境界の確認' : '分野スキャン');
-  document.getElementById('qCount').textContent = S.qn+'問目 / 最大'+MAX_Q+'問';
+  S.current=q; S.pending=null; S.used.add(q.id); S.qn++;
+  byId('qConfidence').classList.add('hidden');
+  document.getElementById('phaseLabel').textContent = S.phase==='A' ? '境界さがし（二分探索）' : (S.phase==='C' ? '自信がなかった項目を確認' : (S.bStep==='check' ? '境界の確認' : '分野スキャン'));
+  document.getElementById('qCount').textContent = S.phase==='C' ? '追加確認 '+S.checkedSkills.size+'問目（最大'+CONFIDENCE_MAX+'問）' : S.qn+'問目 / 基本最大'+MAX_Q+'問';
   // ゲージ：推定レンジの中心
   const center = S.phase==='A' ? (S.lo+S.hi)/2 : (S.achieved||1);
   document.getElementById('gaugeFill').style.width = Math.round((center-0.5)/6*100)+'%';
   document.getElementById('gaugeText').textContent =
     S.phase==='A' ? `推定レンジ: ${LEVELS[S.lo].grade}〜${LEVELS[S.hi].grade} 付近をしぼり込み中`
+                  : S.phase==='C' ? '同じ文法を、別の例文で確かめます。'
                   : `到達レベル ${LEVELS[S.achieved||1].grade} 付近で確認中（全${MIN_Q}〜${MAX_Q}問）`;
   document.getElementById('stem').innerHTML = q.q.replace('___','<span class="blank">?</span>');
   document.getElementById('qmeta').textContent = `分野: ${q.cat}`;
@@ -755,13 +791,26 @@ function render(q){
     const b=document.createElement('button');
     b.className='choice';
     b.innerHTML=`<span class="key">${'ABCD'[idx]}</span><span>${o.t}</span>`;
-    b.onclick=()=>answer(q,o.i,b);
+    b.setAttribute('aria-pressed','false');
+    b.onclick=()=>{
+      S.pending={q,picked:o.i,btn:b};
+      box.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+      byId('qConfidence').classList.remove('hidden');
+    };
     box.appendChild(b);
   });
   document.getElementById('explain').classList.add('hidden');
   document.getElementById('nextWrap').classList.add('hidden');
 }
-function answer(q,picked,btn){
+function submitConfidence(confident){
+  if(!S.pending || S.pending.q!==S.current) return;
+  const {q,picked,btn}=S.pending;
+  S.pending=null;
+  byId('qConfidence').classList.add('hidden');
+  answer(q,picked,btn,confident);
+  byId('nextWrap').querySelector('button').focus();
+}
+function answer(q,picked,btn,confident){
   const correct = picked===q.a;
   [...document.getElementById('choices').children].forEach((el,idx)=>{
     el.setAttribute('disabled','');
@@ -773,39 +822,44 @@ function answer(q,picked,btn){
   // 記録
   S.seenCat[q.cat]=S.seenCat[q.cat]||{c:0,t:0};
   S.seenCat[q.cat].t++; if(correct)S.seenCat[q.cat].c++;
-  S.answered.push({q, picked, correct});
-  mapMark(q.skill||q.cat, correct?'known':'learning', correct?'診断で正解':'診断で不正解'); mapActive();
-  if(S.phase==='A'){ S.blockAsked++; if(correct)S.blockCorrect++; }
+  S.answered.push({q,picked,correct,confident});
+  if(S.phase==='A'){ S.blockAsked++; if(correct && confident) S.blockCorrect++; }
   const ex=document.getElementById('explain');
-  ex.innerHTML = (correct?'✅ 正解。':'❌ 不正解。 ')+q.exp + jaLine(q) + (correct?'':sayBlock(fullSentence(q)));
+  ex.innerHTML = (correct ? (confident?'✅ 正解。':'✅ 正解。自信なしとして記録しました。') : '❌ 不正解。 ')+q.exp + jaLine(q) + (correct?'':sayBlock(fullSentence(q)));
   ex.classList.remove('hidden');
   document.getElementById('nextWrap').classList.remove('hidden');
   if(!correct) speak(fullSentence(q));
 }
-function nextQuestion(){ serveNext(); }
+function nextQuestion(){ if(byId('nextWrap').classList.contains('hidden')) return; byId('nextWrap').classList.add('hidden'); serveNext(); }
 function finishTest(){ computeResult(); showResult(); }
 
 /* ============ 結果 ============ */
 function computeResult(){
   const lv = S.achieved;
   S.result = { level:lv };
-  try{ mapClearUpTo(lv); }catch(e){}
+  try{
+    for(const [skill,a] of latestGrammarAnswers()){
+      mapMark(skill, !a.correct?'learning':a.confident?'known':'unsure',
+        !a.correct?'診断で不正解':a.confident?'診断で自信あり・正解':'診断で正解・自信なし', true);
+    }
+    mapActive();
+  }catch(e){}
   try{ localStorage.setItem('ed_gram_level', String(lv||0)); }catch(e){}
 }
 function showResult(){
   show('s-result');
   try{ const n=(mapLoad().fresh||[]).length, rn=document.getElementById('rMapNote');
-    rn.innerHTML = n ? `🗺️ ${S.achieved?LEVELS[S.achieved].grade+'までクリアしたので、':''}英語の地図に新しく <b>${n}マス</b> 色がつきました。　<button class="btn sm" style="width:auto" onclick="startMap()">地図で見る →</button>` : '';
+    rn.innerHTML = n ? `🗺️ 実際に確認できた項目が、英語の地図に新しく <b>${n}マス</b> 色がつきました。　<button class="btn sm" style="width:auto" onclick="startMap()">地図で見る →</button>` : '';
     rn.classList.toggle('hidden', !n); }catch(e){}
   const lv=S.achieved;
   const meta = lv>=1?LEVELS[lv]:{grade:'—',cefr:'Pre-A1'};
   const next = lv<6?LEVELS[lv+1]:null;
   document.getElementById('rLevel').textContent = meta.cefr;
   document.getElementById('rHead').textContent =
-    lv>=1 ? `${meta.grade}レベル（CEFR ${meta.cefr}）まで安定して理解できています` : '中1レベルの土台から固めるのがおすすめです';
+    lv>=1 ? `${meta.grade}レベル（CEFR ${meta.cefr}）付近が今回の推定です` : '中1レベルの土台から固めるのがおすすめです';
   document.getElementById('rSub').textContent =
     next ? `次の学習ゾーンは ${next.grade}（CEFR ${next.cefr}）。ここを重点的に伸ばすのが近道です。`
-         : '高校卒業レベルまで到達。応用・運用の精度を高める段階です。';
+         : '今回の出題範囲では高3付近。未出題の項目もあります。';
   // レベルマップ
   const map=document.getElementById('rMap'); map.innerHTML='';
   for(let i=1;i<=6;i++){
@@ -820,45 +874,30 @@ function showResult(){
   CATS.forEach(c=>{
     const s=S.seenCat[c]; if(!s||s.t===0) return;
     const rate=s.c/s.t; const pct=Math.round(rate*100);
-    let cls='mid',tag='もう少し',col='var(--warn)';
-    if(rate>=0.75){cls='ok';tag='得意';col='var(--ok)';}
-    else if(rate<0.5){cls='weak';tag='弱点';col='var(--ng)';}
+    const cls='mid', tag='正答率（自信度は別）', col='var(--warn)';
     const el=document.createElement('div'); el.className='bar';
     el.innerHTML=`<div class="lab"><span>${c} <span class="muted">(${s.c}/${s.t})</span></span>
       <span class="tag ${cls}">${tag}</span></div>
       <div class="track"><div class="fill" style="width:${pct}%;background:${col}"></div></div>`;
     bars.appendChild(el);
   });
-  // 弱点スキル（skill単位・弱い順）
-  const skAgg={};
-  S.answered.forEach(a=>{ const name=a.q.skill||a.q.cat||'その他';
-    if(!skAgg[name]) skAgg[name]={c:0,t:0,cat:a.q.cat,lv:a.q.lv};
-    skAgg[name].t++; if(a.correct) skAgg[name].c++;
-    skAgg[name].lv=Math.max(skAgg[name].lv, a.q.lv);
-  });
-  const skArr=Object.entries(skAgg).map(([name,s])=>({name,...s,rate:s.c/s.t}));
-  skArr.sort((a,b)=> a.rate-b.rate || b.t-a.t);
-  const totalSkills=new Set(BANK.map(q=>q.skill||q.cat)).size;
-  const weakN=skArr.filter(s=>s.rate<0.5).length;
-  document.getElementById('rSkillNote').textContent =
-    `今回ふれた ${skArr.length} スキル（バンク全体 ${totalSkills} スキル中）。弱い順に表示、赤＝重点学習の対象（${weakN}件）。`;
-  const skBox=document.getElementById('rSkills'); skBox.innerHTML='';
-  skArr.forEach(s=>{
-    let cls='mid',tag='もう少し';
-    if(s.rate>=0.75){cls='ok';tag='OK';}
-    else if(s.rate<0.5){cls='weak';tag='弱点';}
+  // 出題された項目の最新回答を表示。未出題は推定で埋めない。
+  const latest=[...latestGrammarAnswers().values()];
+  const rank=a=>!a.correct?0:a.confident?2:1;
+  latest.sort((a,b)=>rank(a)-rank(b));
+  const totalSkills=new Set(BANK.map(grammarSkill)).size;
+  byId('rSkillNote').textContent=`全${totalSkills}項目中、今回出たのは${latest.length}項目。未出題は${totalSkills-latest.length}項目です。`;
+  const skBox=byId('rSkills'); skBox.innerHTML='';
+  latest.forEach(a=>{
+    const {q}=a, [cls,tag]=!a.correct?['weak','要復習']:a.confident?['ok','確認済み']:['mid','自信なし'];
     const el=document.createElement('div'); el.className='skill '+cls;
-    el.innerHTML=`<span class="sname">${s.name}</span>`+
-      `<span class="scat muted">${s.cat}・${LEVELS[s.lv]?LEVELS[s.lv].grade:''}</span>`+
-      `<span class="sscore">${s.c}/${s.t}</span>`+
-      `<span class="tag ${cls}">${tag}</span>`;
+    el.innerHTML=`<span class="sname">${esc(grammarSkill(q))}</span><span class="scat muted">${esc(q.cat)}・${LEVELS[q.lv].grade}</span><span class="tag ${cls}">${tag}</span>`;
     skBox.appendChild(el);
   });
-  // 間違えた項目
-  const missed=S.answered.filter(a=>!a.correct);
+  const missed=needsGrammarReview();
   const wrap=document.getElementById('rMissed');
   if(!missed.length){
-    wrap.innerHTML='<div class="note">今回は不正解がありませんでした。重点学習の対象はありません。</div>';
+    wrap.innerHTML='<div class="note">今回出た項目に、要復習・自信なしはありませんでした。</div>';
     document.getElementById('studyBtnWrap').classList.add('hidden');
   }else{
     document.getElementById('studyBtnWrap').classList.remove('hidden');
@@ -866,7 +905,7 @@ function showResult(){
     missed.forEach(m=>{
       const el=document.createElement('div'); el.className='item';
       el.innerHTML=`<div class="q">${m.q.q.replace('___','____')}</div>
-        <div class="ans"><span class="x">あなた: ${m.q.ch[m.picked]}</span> ／ <span class="o">正解: ${m.q.ch[m.q.a]}</span>
+        <div class="ans"><span class="${m.correct?'muted':'x'}">${m.correct?'自信なし: ':'あなた: '}${m.q.ch[m.picked]}</span> ／ <span class="o">正解: ${m.q.ch[m.q.a]}</span>
         <span class="tag weak" style="margin-left:6px">${m.q.skill||m.q.cat}・${LEVELS[m.q.lv].grade}</span></div>
         <div class="ans muted">${m.q.exp}</div>`;
       wrap.appendChild(el);
@@ -881,7 +920,7 @@ const LS_PER_SKILL = 4, LS_MAX = 16;
 let LS = {};
 async function startStudy(){
   await listenReady;
-  const missed = S.answered.filter(a=>!a.correct);
+  const missed = needsGrammarReview();
   const seen = new Set(), targets = [];
   missed.forEach(m=>{ const k=m.q.skill||m.q.cat; if(!seen.has(k)){ seen.add(k); targets.push({skill:k, lv:m.q.lv}); } });
   const queue = [];
@@ -939,7 +978,7 @@ function listenFinish(){
 }
 /* ---- ② 形を確かめる（ライトナー） ---- */
 function startFormReview(msg){
-  const missed=S.answered.filter(a=>!a.correct);
+  const missed=needsGrammarReview();
   ST={ queue: shuffle(missed.map(m=>({q:m.q, box:0}))), cur:null, mastered:0 };
   const n=document.getElementById('stIntro'); n.textContent=msg||''; n.classList.toggle('hidden', !msg);
   show('s-study'); studyServe();
@@ -1583,17 +1622,22 @@ function tdRate(r){
 try{ tdStatsRender(); }catch(e){}
 
 /* ============ 英語の地図（同心円） ============ */
-// 記録は localStorage に残す。s：スキルごとの状態（learning＝練習中 / known＝わかった）。一度ついた色は消さない。
+// 記録は localStorage に残す。診断の未出題は保存せず、出題済みの項目は直近の結果で更新する。
 // fresh：まだ地図で見ていない「新しく塗れた」スキル。days：学習した日。badges：もらったバッジ。
 const MAP_KEY='ed_map_v1';
 const MP_CATS=['時制','助動詞','準動詞','比較','受動態・完了','関係詞','仮定法','文型・疑問','語彙'];
 const MP_COL=['#e11d48','#f97316','#eab308','#16a34a','#0891b2','#2563eb','#7c3aed','#db2777','#0f766e'];
 const MP_LIGHT=['#fecdd3','#fed7aa','#fef08a','#bbf7d0','#a5f3fc','#bfdbfe','#ddd6fe','#fbcfe8','#99f6e4'];
-const MP_RANK={none:0,learning:1,known:2};
+const MP_RANK={none:0,learning:1,unsure:2,known:3};
 function mapLoad(){
   const m=lsObj(MAP_KEY);
-  m.s=onlyObjs(m.s); if(!m.s) delete m.s; else Object.keys(m.s).forEach(k=>{ if(!(m.s[k].st in MP_RANK)) delete m.s[k]; });
+  m.s=onlyObjs(m.s); if(!m.s) delete m.s; else Object.keys(m.s).forEach(k=>{
+    const r=m.s[k];
+    // 旧版が出題せず学年だけで塗った項目を外す。実際の回答・練習の記録は残す。
+    if(!Object.hasOwn(MP_RANK,r.st) || (r.st==='known' && /^診断で.+まで到達$/.test(r.how||''))) delete m.s[k];
+  });
   ['days','fresh','badges'].forEach(k=>{ if(!Array.isArray(m[k])) delete m[k]; });
+  if(m.fresh) m.fresh=m.fresh.filter(k=>m.s?.[k]?.st==='known');
   return m;
 }
 function mapSave(m){ try{ localStorage.setItem(MAP_KEY, JSON.stringify(m)); }catch(e){} }
@@ -1604,26 +1648,18 @@ function mapSkills(){
   BANK.forEach(q=>{ const k=q.skill||q.cat; if(!m[k] || q.lv<m[k].lv) m[k]={skill:k, cat:q.cat, lv:q.lv}; });
   return Object.values(m).filter(x=>MP_CATS.includes(x.cat));
 }
-function mapMark(skill, state, how){
+function mapMark(skill, state, how, fromDiagnosis=false){
   if(!skill) return;
   const m=mapLoad(); m.s=m.s||{};
   const cur=m.s[skill];
-  if(cur && MP_RANK[cur.st]>=MP_RANK[state]) return;     // 上がるときだけ記録（下げない）
+  if(cur && !fromDiagnosis && MP_RANK[cur.st]>=MP_RANK[state]) return;
   m.s[skill]={st:state, at:todayStr(), how:how||''};
-  if(state==='known'){ m.fresh=m.fresh||[]; if(!m.fresh.includes(skill)) m.fresh.push(skill); }
+  if(state==='known' && cur?.st!=='known'){
+    m.fresh=m.fresh||[]; if(!m.fresh.includes(skill)) m.fresh.push(skill);
+  } else if(state!=='known' && m.fresh){
+    m.fresh=m.fresh.filter(k=>k!==skill);
+  }
   mapSave(m);
-}
-// 文法の診断で到達したレベルまでのスキルは、まとめて「わかった」で塗る。
-// ただし、その診断で間違えて一度も正解しなかったスキルは「練習中」のまま残す。
-function mapClearUpTo(lv){
-  if(!lv) return;
-  const res={}; S.answered.forEach(a=>{ const k=a.q.skill||a.q.cat; res[k]=res[k]||{c:0,w:0}; a.correct?res[k].c++:res[k].w++; });
-  mapSkills().forEach(sk=>{
-    if(sk.lv>lv) return;
-    const r=res[sk.skill];
-    if(r && r.w && !r.c) return;                       // この診断で間違えたものは塗らない
-    mapMark(sk.skill,'known', r&&r.c ? '診断で正解' : `診断で${LEVELS[lv].grade}まで到達`);
-  });
 }
 function mapActive(){
   const m=mapLoad(); m.days=m.days||[]; const t=todayStr();
@@ -1647,7 +1683,7 @@ async function mapIntroRender(){
   await bankReady;
   const SKL=mapSkills(), m=mapLoad(), k=SKL.filter(s=>mapState(s,m)==='known').length;
   const el=document.getElementById('mpIntroSub'); if(!el) return;
-  if(k) el.textContent=`わかったスキル ${k} / ${SKL.length}（${Math.round(k/SKL.length*100)}%）${(m.fresh||[]).length?`・新しく塗れた ${(m.fresh||[]).length}マス`:''}`;
+  if(k) el.textContent=`確認済みのスキル ${k} / ${SKL.length}（${Math.round(k/SKL.length*100)}%）${(m.fresh||[]).length?`・新しく塗れた ${(m.fresh||[]).length}マス`:''}`;
 }
 async function startMap(){ await bankReady; show('s-map'); mapRender(); }
 function mapRender(){
@@ -1665,7 +1701,7 @@ function mapRender(){
       if(!list.length){ o+=`<path d="${arc(r0+(L-1)*dr,r0+L*dr-2,a0+0.012,a0+W-0.012)}" fill="#f1f2f6"/>`; continue; }
       list.forEach((s,i)=>{
         const a1=a0+W*i/list.length+0.012, a2=a0+W*(i+1)/list.length-0.012, st=mapState(s,m);
-        const f= st==='known'?MP_COL[ci] : st==='learning'?MP_LIGHT[ci] : '#dfe2ea';
+        const f= st==='known'?MP_COL[ci] : st==='learning'?MP_LIGHT[ci] : st==='unsure'?'#fbbf24':'#dfe2ea';
         const isNew=fresh.has(s.skill);
         const delay=isNew?`animation-delay:${(0.15+0.4*(L-1)+0.03*((newOrder++)%6)).toFixed(2)}s;`:'';
         o+=`<path class="seg${isNew?' mp-new':''}" data-skill="${esc(s.skill)}" d="${arc(r0+(L-1)*dr,r0+L*dr-2,a1,a2)}" fill="${f}" style="transform-origin:${cx}px ${cy}px;${delay}"></path>`;
@@ -1680,14 +1716,14 @@ function mapRender(){
   svg.querySelectorAll('path.seg').forEach(el=>el.onclick=()=>{
     svg.querySelectorAll('path.sel').forEach(x=>x.classList.remove('sel')); el.classList.add('sel');
     const sk=SKL.find(s=>s.skill===el.dataset.skill), st=mapState(sk,m), rec=m.s&&m.s[sk.skill];
-    const lab={known:'わかった',learning:'練習中',none:'まだ'}[st];
+    const lab={known:'確認済み',learning:'要復習',unsure:'自信なし',none:'未出題'}[st];
     document.getElementById('mpInfo').innerHTML=`<b>${esc(sk.cat)}・${LEVELS[sk.lv].grade}「${esc(sk.skill)}」</b>　${lab}${rec&&rec.at?`（${rec.at.slice(5).replace('-','/')}・${esc(rec.how||'記録')}）`:''}`;
   });
   // 数字
   const known=SKL.filter(s=>mapState(s,m)==='known'), total=SKL.length;
   const outer=known.length?Math.max(...known.map(s=>s.lv)):0, streak=mapStreak(m.days);
   document.getElementById('mpHud').innerHTML=
-    `<div>わかったスキル<b>${known.length} / ${total}</b></div><div>地図の塗れた割合<b>${Math.round(known.length/total*100)}%</b></div>`+
+    `<div>確認済みのスキル<b>${known.length} / ${total}</b></div><div>地図の塗れた割合<b>${Math.round(known.length/total*100)}%</b></div>`+
     `<div>今回新しく塗れた<b>${fresh.size}</b></div><div>いちばん外の輪<b>${outer?LEVELS[outer].grade:'—'}</b></div>`;
   // 続いた日数と直近7日
   const set=new Set(m.days||[]); let dots='';
@@ -1698,12 +1734,12 @@ function mapRender(){
   for(let L=1;L<=6;L++){
     const rest=SKL.filter(s=>s.lv===L && mapState(s,m)!=='known');
     if(rest.length){
-      const lrn=rest.filter(s=>mapState(s,m)==='learning').slice(0,3).map(s=>'「'+esc(s.skill)+'」');
-      msg=`🎯 あと <b>${rest.length}個</b> で${LEVELS[L].grade}の輪が一周つながります。`+(lrn.length?`<br>練習中のもの：${lrn.join('・')}（重点学習で塗れます）`:'<br>文法の診断で、この輪の問題に答えてみましょう。');
+      const lrn=rest.filter(s=>['learning','unsure'].includes(mapState(s,m))).slice(0,3).map(s=>'「'+esc(s.skill)+'」');
+      msg=`🎯 あと <b>${rest.length}個</b> で${LEVELS[L].grade}の輪が一周つながります。`+(lrn.length?`<br>復習の候補：${lrn.join('・')}（重点学習で塗れます）`:'<br>文法の診断で、この輪の問題に答えてみましょう。');
       break;
     }
   }
-  if(!known.length) msg='🎯 文法の診断を受けると、わかったスキルに色がつきます。';
+  if(!Object.keys(m.s||{}).length) msg='🎯 文法の診断を受けると、出題されたスキルに色がつきます。';
   document.getElementById('mpNext').innerHTML=msg;
   // バッジ
   const had=new Set(m.badges||[]), bl=mapBadgeList(SKL,m);
