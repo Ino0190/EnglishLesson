@@ -1,0 +1,18 @@
+{
+  "id": "/EnglishLesson/",
+  "name": "英語理解度 診断テスト",
+  "short_name": "英語診断",
+  "description": "中学・高校の英語を、どこからやり直すかを見つけて、毎日少しずつ練習します。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7fb",
+  "theme_color": "#f6f7fb",
+  "categories": ["education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
