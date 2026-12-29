@@ -144,6 +144,31 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
   .homemore .linkbtn{font-size:14px;padding:10px 8px}
   .about{margin-top:10px} .about summary{cursor:pointer}
   @media (max-width:480px){ .wrap{padding:16px 10px 64px} .card{padding:22px 16px} }
+  .written-response{box-sizing:border-box;width:100%;min-height:6em;padding:10px;font:inherit;border:1px solid var(--line);border-radius:8px}
+  .task-text{white-space:pre-line;font-size:1rem;line-height:1.65}
+  .passport{margin:18px 0 12px;padding:14px 16px;border:1px solid #d4dcd5;border-radius:12px;background:#faf9f2;color:#263d39}
+  .passport-header,.passport-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .passport h2{margin:0;font-size:16px}.passport small,.passport-footer{font-size:12px}
+  .stamp-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-items:center;list-style:none;padding:10px 0;margin:8px 0;border-block:1px dashed #c5cec5}
+  .seal,.empty-seal{width:clamp(39px,10vw,53px);aspect-ratio:1;border-radius:50%}
+  .empty-seal{border:2px dotted #c0c8bd}
+  .seal{display:grid;place-content:center;justify-items:center;cursor:pointer;background:transparent;border:3px double currentColor;color:#22654e;font:inherit;line-height:1.05}
+  .seal b{font-size:1.15rem}.seal small{font-size:.58rem}.seal.start{color:#424f91}.seal.retry{color:#9b4627}.seal.write{color:#705286}
+  .seal[aria-pressed="true"]{outline:1px solid currentColor;outline-offset:2px}
+  .passport-quest{margin-top:9px;text-align:left;color:#175c4c;border:0;background:transparent;padding:5px 0;cursor:pointer;font:inherit;font-size:14px;font-weight:650}
+  .passport-detail{font-size:13px;margin:0 0 6px}.passport-nav button{font:inherit;cursor:pointer}
+  .stamp-earned{margin-top:10px;padding:7px 12px;border-left:3px solid #49765c;background:#edf5eb;color:#245640;font-weight:650}
+  @media(prefers-reduced-motion:no-preference){.stamp-earned{animation:stamp-in .25s ease-out}@keyframes stamp-in{from{opacity:.3;transform:translateY(3px)}to{opacity:1;transform:none}}}
+  .meaning-cue{display:block;font-size:14px;font-weight:400;margin-top:6px}
+  .grammar-contrast{margin:.4em 0;display:grid;gap:8px}
+  .grammar-contrast>div{background:#fff;padding:8px 12px;border-left:3px solid #c4c9d4}
+  .grammar-contrast>div+div{border-color:#468467}
+  .grammar-contrast p,.perfect-lab p{margin:.25em 0}
+  .perfect-lab{margin:12px 0;font-size:14px}.perfect-lab summary{cursor:pointer;color:var(--accent);font-weight:600}
+  .time-buttons{display:flex;gap:5px;margin:8px 0}.time-buttons button{padding:5px 10px;background:white;border:1px solid var(--line);border-radius:8px;color:var(--ink);font:inherit;cursor:pointer}
+  .time-buttons [aria-pressed="true"]{background:var(--accent);color:#fff}
+  .time-example{padding:10px 12px;background:#fff;border:1px solid var(--line);border-radius:8px}
+  .time-example small{color:var(--sub)}
   .hidden{display:none}
   .foot{text-align:center;margin-top:22px;color:var(--sub);font-size:12px}
   .note{font-size:13px;color:var(--sub);background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:14px}
@@ -165,8 +190,16 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
       <button class="btn ghost" onclick="show('s-check');vsIntroRender()">調べる →<span class="sub">文法・読解・語彙の診断</span></button>
       <button class="btn ghost" onclick="startMap()">記録を見る →<span class="sub" id="mpIntroSub">文法の項目ごとの分かり具合</span></button>
     </div>
-    <div class="homemore"><span class="stat">自分で選ぶ：</span><button class="linkbtn" onclick="startVocab()">単語と熟語</button><button class="linkbtn" onclick="startTadoku()">多読</button></div>
+    <section class="passport" aria-labelledby="passportTitle">
+      <div class="passport-header"><h2 id="passportTitle">学習パスポート</h2><small id="passportTotal"></small></div>
+      <ol class="stamp-slots" id="passportStamps" aria-label="集めたスタンプ"></ol>
+      <p class="passport-detail" id="passportDetail" aria-live="polite"></p>
+      <div class="passport-footer"><span id="passportPage"></span><span class="passport-nav" id="passportNav" hidden><button id="passportPrev" aria-label="前のページ">←</button> <button id="passportNext" aria-label="次のページ">→</button></span></div>
+      <button class="passport-quest" id="passportQuest" hidden></button>
+    </section>
+    <div class="homemore"><span class="stat">自分で選ぶ：</span><button class="linkbtn" onclick="startVocab()">単語と熟語</button><button class="linkbtn" onclick="startTadoku()">多読</button><button class="linkbtn" onclick="startExchange()">案内を読んで英語で返信</button></div>
     <div class="stat" id="tdStatsIntro"></div>
+    <div id="homePerfectLab"></div>
     <details id="voiceBox" style="margin-top:14px">
       <summary class="stat" style="cursor:pointer">🔊 読み上げの声の設定</summary>
       <div class="stat" style="margin-top:8px">音の終わりに「バツ」と鳴るときは、声を変えてみてください。</div>
@@ -184,7 +217,7 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
     <details class="about">
       <summary class="stat">このアプリについて</summary>
       <ul class="clean">
-        <li><b>今日の練習</b>：間違えた文法、自信のない文法、忘れかけたころの文法と単語を、まとめて出します。まだ出ていない文法も少しずつ足します。覚えたものほど、間をあけて出します。</li>
+        <li><b>今日の練習</b>：間違えた文法、自信のない文法、忘れかけたころの文法と単語を、まとめて出します。未出題の文法も少しずつ足します。読解の診断を受けると、後日、別の文章での再確認や英語の一文要約も出ます。覚えたものほど、間をあけて出します。</li>
         <li><b>調べる</b>：正解すると難しく、間違えるとやさしくなる問題で、少ない問題数で到達レベルと弱いところを見つけます。</li>
         <li><b>記録を見る</b>：「英語の地図」に、実際に答えた項目だけ色がつきます。記録はこのブラウザの中だけに残ります。</li>
       </ul>
@@ -199,7 +232,7 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
     <p class="muted">分かるところと、分からないところの境目を見つけます。最初は文法からがおすすめです。</p>
     <div class="menu">
       <button class="btn" onclick="startTest()">文法の診断 →<span class="sub">約10分。やり直す項目が分かります</span></button>
-      <button class="btn ghost" onclick="startReading()">読解の診断 →<span class="sub">約10分。読む力の弱点が分かります</span></button>
+      <button class="btn ghost" onclick="startReading()">読解の診断 →<span class="sub">約10分。読み取れた内容と次の練習が分かります</span></button>
       <button class="btn ghost" onclick="startVsize()">語彙サイズの診断 →<span class="sub" id="vsIntroSub">約5分。知っている単語の数の目安</span></button>
     </div>
   </section>
@@ -217,6 +250,13 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
         <button class="linkbtn" id="tyShowText" onclick="tyShowText()">文字で見る</button>
       </div>
       <div class="choices" id="tyChoices"></div>
+      <div class="hidden" id="tyWriting">
+        <label for="tyDraft" id="tyPrompt"></label>
+        <textarea id="tyDraft" class="written-response" lang="en" oninput="saveWritingDraft()"></textarea>
+        <button class="btn sm" id="tyModelBtn" onclick="showWritingModel()">自分の英文を例と見比べる</button>
+        <div class="note hidden" id="tyModel"></div>
+        <button class="btn sm hidden" id="tyComplete" onclick="finishWriting()">内容を確認して記録する</button>
+      </div>
       <fieldset id="tyConf" class="hidden" style="margin-top:14px;border:1px solid #dfe2ea;border-radius:12px;padding:10px">
         <legend style="padding:0 6px">この答えに自信はありますか？</legend>
         <div class="row" style="gap:8px">
@@ -264,7 +304,7 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
   <section id="s-result" class="card hidden">
     <h1>診断結果</h1>
     <div class="summary">
-      <div class="big" id="rLevel">A2</div>
+      <div class="big" id="rLevel">—</div>
       <div>
         <div style="font-weight:700" id="rHead"></div>
         <div class="muted" id="rSub"></div>
@@ -405,7 +445,7 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
     <h2 id="rdTitle" style="margin:6px 0 0"></h2>
     <div class="passage" id="rdText"></div>
     <div class="row" id="rdSpeakRow"><button class="say-btn" onclick="rdSpeak()">🔊 本文を読み上げ</button><button class="say-btn" onclick="stopSpeak()">■ 止める</button></div>
-    <div class="muted" style="font-size:12px;margin-top:10px">本文を読んで、下の問いに答えてください。本文はいつでも見返せます。</div>
+    <div class="muted" style="font-size:12px;margin-top:10px">本文を読んで、各問の答えを選んでください。全問を選ぶと、正解と根拠が表示されます。</div>
     <div id="rdQs"></div>
     <div id="rdNextWrap" class="hidden" style="margin-top:20px">
       <div class="note" style="margin-bottom:10px">答え合わせが終わりました。本文の日本語訳を、段落ごとに見比べられます。
@@ -423,6 +463,7 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
     <div class="note hidden" id="rrCompare"></div>
     <h2 style="margin-top:22px">読む力の種類別</h2>
     <div class="bars" id="rrTypes"></div>
+    <div class="note hidden" id="rrPlan"></div>
     <h2 style="margin-top:24px">つまずきの原因の見立て</h2>
     <div id="rrCauses"></div>
     <h2 style="margin-top:24px">読んだ文章</h2>
@@ -511,6 +552,7 @@ if(/^https?:$/.test(location.protocol)) document.head.insertAdjacentHTML('before
 </div>
 
 <script src="data.js"></script>
+<script src="grammar-feedback.js"></script>
 <script>
 /* ============ 問題バンク（レベル1〜6 × 分野タグ） ============ */
 const LEVELS = {
@@ -833,6 +875,10 @@ function pickPhaseB(){
   return null;
 }
 
+function grammarContext(q){
+  const scope=q.lv<=3 ? '中学の基本' : ['関係副詞','関係代名詞whose'].includes(q.skill) ? '高校への発展' : '高校';
+  return LEVELS[q.lv].grade+'・'+scope+'・'+q.cat;
+}
 function grammarSkill(q){ return q.skill||q.cat; }
 // 項目の判定に使う答え。ふだんは最新の答え。一度でも間違えた項目は、あとで正解しても間違いのほうを残す（要復習のまま）
 function latestGrammarAnswers(){
@@ -868,8 +914,8 @@ function render(q){
     S.phase==='A' ? `推定レンジ: ${LEVELS[S.lo].grade}〜${LEVELS[S.hi].grade} 付近をしぼり込み中`
                   : S.phase==='C' ? '同じ文法を、別の例文で確かめます。'
                   : `到達レベル ${LEVELS[S.achieved||1].grade} 付近で確認中（全${MIN_Q}〜${MAX_Q}問）`;
-  document.getElementById('stem').innerHTML = q.q.replace('___','<span class="blank">?</span>');
-  document.getElementById('qmeta').textContent = `分野: ${q.cat}`;
+  document.getElementById('stem').innerHTML = grammarStem(q);
+  document.getElementById('qmeta').textContent = grammarContext(q);
   const box=document.getElementById('choices'); box.innerHTML='';
   const order = shuffle(q.ch.map((t,i)=>({t,i})));
   order.forEach((o,idx)=>{
@@ -907,21 +953,35 @@ function answer(q,picked,btn,confident){
   // 記録
   S.seenCat[q.cat]=S.seenCat[q.cat]||{c:0,t:0};
   S.seenCat[q.cat].t++; if(correct)S.seenCat[q.cat].c++;
-  S.answered.push({q,picked,correct,confident});
-  if(S.phase==='A'){ S.blockAsked++; if(correct && confident) S.blockCorrect++; }
+  S.answered.push({q,picked,correct,confident,phase:S.phase});
+  if(S.phase==='A'){ S.blockAsked++; if(correct) S.blockCorrect++; }
   const ex=document.getElementById('explain');
-  ex.innerHTML = (correct ? (confident?'✅ 正解。':'✅ 正解。自信なしとして記録しました。') : '❌ 不正解。 ')+q.exp + jaLine(q) + (correct?'':sayBlock(fullSentence(q)));
+  ex.innerHTML = (correct ? (confident?'✅ 正解。':'✅ 正解。自信なしとして記録しました。') : '❌ 不正解。 ')+grammarExplanation(q,picked);
   ex.classList.remove('hidden');
   document.getElementById('nextWrap').classList.remove('hidden');
   if(!correct) speak(fullSentence(q));
 }
 function nextQuestion(){ if(byId('nextWrap').classList.contains('hidden')) return; byId('nextWrap').classList.add('hidden'); serveNext(); }
-function finishTest(){ computeResult(); showResult(); }
+function finishTest(){
+  const first=lsGet('ed_gram_level')===null;
+  computeResult(); showResult();
+  if(first) awardStamp('start','初めての文法診断を終えた',byId('rSub'));
+}
 
 /* ============ 結果 ============ */
 function computeResult(){
-  const lv = S.achieved;
-  S.result = { level:lv };
+  // 境界さがしと分野スキャンの異なる問題で範囲を推定する。同じ項目の追加確認は復習に使う。
+  const samples = Array.from({length:7}, ()=>({right:0,total:0}));
+  for(const a of S.answered){
+    if(a.phase==='C') continue;
+    const sample=samples[a.q.lv];
+    sample.total++;
+    if(a.correct) sample.right++;
+  }
+  const passed=Object.keys(LEVELS).map(Number).filter(i=>samples[i].total>=3 && samples[i].right/samples[i].total>=0.6);
+  const lv=passed.length ? Math.max(...passed) : 0;
+  S.achieved=lv;
+  S.result={level:lv, samples};
   try{
     for(const [skill,a] of latestGrammarAnswers()){
       mapMark(skill, !a.correct?'learning':a.confident?'known':'unsure',
@@ -937,21 +997,16 @@ function showResult(){
     rn.innerHTML = n ? `🗺️ 実際に確認できた項目が、英語の地図に新しく <b>${n}マス</b> 色がつきました。　<button class="btn sm" style="width:auto" onclick="startMap()">地図で見る →</button>` : '';
     rn.classList.toggle('hidden', !n); }catch(e){}
   const lv=S.achieved;
-  const meta = lv>=1?LEVELS[lv]:{grade:'—',cefr:'Pre-A1'};
-  const next = lv<6?LEVELS[lv+1]:null;
-  document.getElementById('rLevel').textContent = meta.cefr;
-  document.getElementById('rHead').textContent =
-    lv>=1 ? `${meta.grade}レベル（CEFR ${meta.cefr}）付近が今回の推定です` : '中1レベルの土台から固めるのがおすすめです';
-  document.getElementById('rSub').textContent =
-    next ? `次の学習ゾーンは ${next.grade}（CEFR ${next.cefr}）。ここを重点的に伸ばすのが近道です。`
-         : '今回の出題範囲では高3付近。未出題の項目もあります。';
-  // レベルマップ
-  const map=document.getElementById('rMap'); map.innerHTML='';
+  byId('rLevel').textContent = lv ? LEVELS[lv].grade : '—';
+  byId('rHead').textContent = '今回解けた文法の範囲';
+  byId('rSub').textContent = lv
+    ? '3問以上出た学年のうち、6割以上正解した最も高い学年です。自信度は復習の出題に使います。'
+    : '今回は3問以上で6割正解に届いた学年がありません。下の項目から練習できます。';
+  const map=byId('rMap'); map.innerHTML='';
   for(let i=1;i<=6;i++){
-    const d=document.createElement('div');
-    d.innerHTML=`${LEVELS[i].grade}<br>${LEVELS[i].cefr}`;
-    if(i<=lv) d.classList.add('achieved');
-    if(i===lv+1) d.classList.add('zone');
+    const d=document.createElement('div'), sample=S.result.samples[i];
+    d.innerHTML=LEVELS[i].grade+'<br>'+(sample.total ? sample.right+'/'+sample.total : '未出題');
+    if(sample.total>=3 && sample.right/sample.total>=0.6) d.classList.add('achieved');
     map.appendChild(d);
   }
   // 分野バー
@@ -992,7 +1047,8 @@ function showResult(){
       el.innerHTML=`<div class="q">${m.q.q.replace('___','____')}</div>
         <div class="ans"><span class="${m.correct?'muted':'x'}">${m.correct?'自信なし: ':'あなた: '}${m.q.ch[m.picked]}</span> ／ <span class="o">正解: ${m.q.ch[m.q.a]}</span>
         <span class="tag weak" style="margin-left:6px">${m.q.skill||m.q.cat}・${LEVELS[m.q.lv].grade}</span></div>
-        <div class="ans muted">${m.q.exp}</div>`;
+        <div class="ans muted">${m.correct ? m.q.exp : grammarContrast(m.q,m.picked)}</div>
+        ${m.correct ? '<div class="ans">明日から別の例文で確かめます。</div>' : ''}`;
       wrap.appendChild(el);
     });
   }
@@ -1081,7 +1137,7 @@ function studyServe(){
   updateLeitner();
   if(!ST.queue.length){ show('s-done'); return; }
   const item=ST.queue[0]; ST.cur=item; const q=item.q;
-  document.getElementById('stStem').innerHTML=q.q.replace('___','<span class="blank">?</span>');
+  document.getElementById('stStem').innerHTML=grammarStem(q);
   const box=document.getElementById('stChoices'); box.innerHTML='';
   const order=shuffle(q.ch.map((t,i)=>({t,i})));
   order.forEach((o,idx)=>{
@@ -1103,12 +1159,12 @@ function studyAnswer(picked,btn){
   ST.queue.shift();
   if(correct){
     ST.cur.box++;
-    if(ST.cur.box>=2){ ST.mastered++; mapMark(ST.cur.q.skill||ST.cur.q.cat,'known','重点学習で習得'); } else { ST.queue.push(ST.cur); } // 1回正解→間をあけて再確認
+    if(ST.cur.box>=2){ ST.mastered++; mapMark(grammarSkill(ST.cur.q),'known','重点学習で習得',false,ST.cur.q); } else { ST.queue.push(ST.cur); } // 1回正解→間をあけて再確認
   }else{
     ST.cur.box=0; ST.queue.push(ST.cur); // 最初の箱に戻す
   }
   const ex=document.getElementById('stExplain');
-  ex.innerHTML=(correct?'✅ 正解。':'❌ もう一度。 ')+q.exp + jaLine(q) + (correct?'':sayBlock(fullSentence(q)));
+  ex.innerHTML=(correct?'✅ 正解。':'❌ もう一度。 ')+grammarExplanation(q,picked);
   ex.classList.remove('hidden');
   document.getElementById('stNextWrap').classList.remove('hidden');
   updateLeitner();
@@ -1121,6 +1177,45 @@ function byId(id){ return document.getElementById(id); }
 function stopSpeak(){ if(CAN_SPEAK) speechSynthesis.cancel(); }
 function paras(text){ return String(text||'').split(/\n\s*\n/).map(t=>`<p>${esc(t.trim())}</p>`).join(''); }
 // 文法の問題：正解を入れた文の日本語訳
+function grammarNote(q){
+  return typeof GRAMMAR_FEEDBACK==='undefined' ? null : GRAMMAR_FEEDBACK[q.id];
+}
+function grammarStem(q){
+  const cue=grammarNote(q)?.cue;
+  return esc(q.q).replace('___','<span class="blank">?</span>')+(cue?'<small class="meaning-cue">伝えたい内容　'+esc(cue)+'</small>':'');
+}
+const PERFECT_VIEWS=[
+  {when:'今',form:'I have done my homework.',meaning:'宿題を終えて、今はもう済んでいる。',order:'宿題が終わる → 今'},
+  {when:'昨夜8時',form:'By eight last night, I had done my homework.',meaning:'昨夜8時には、もう宿題が済んでいた。I did my homework at eight. なら「8時に宿題をした」と、行動した時刻を伝えます。',order:'宿題が終わる → 昨夜8時 → 今'},
+  {when:'明日の8時',form:'By eight tomorrow, I will have done my homework.',meaning:'明日の8時には、もう宿題が済んでいる見込み。',order:'今 → 明日の8時（その時には完了）'}
+];
+function perfectView(button,index){
+  const box=button.closest('.perfect-lab'), view=PERFECT_VIEWS[index];
+  box.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
+  box.querySelector('[lang="en"]').textContent=view.form;
+  box.querySelector('.time-meaning').textContent=view.meaning;
+  box.querySelector('.time-order').textContent=view.order;
+}
+function perfectLab(){
+  const view=PERFECT_VIEWS[0];
+  return '<details class="perfect-lab"><summary>have done と had done を比べる</summary>'+
+    '<p>done は do の過去分詞です。宿題がいつの時点ですでに済んでいるかを選んでください。</p>'+
+    '<div class="time-buttons" role="group" aria-label="振り返る時点">'+
+    PERFECT_VIEWS.map((v,i)=>'<button type="button" aria-pressed="'+(i===0)+'" onclick="perfectView(this,'+i+')">'+v.when+'</button>').join('')+
+    '</div><div class="time-example" aria-live="polite"><strong lang="en">'+view.form+'</strong><div class="time-meaning">'+view.meaning+'</div><small class="time-order">'+view.order+'</small></div></details>';
+}
+function grammarContrast(q,picked){
+  const note=grammarNote(q), chosen=q.ch[picked], why=note?.choices[chosen];
+  const right=note?.reason ? esc(note.reason) : q.exp;
+  return '<div class="grammar-contrast"><div><strong>選んだ形　<span lang="en">'+esc(chosen)+'</span></strong>'+
+    (why?'<p>'+esc(why)+'</p>':'')+'</div><div><strong>この場面の正解　<span lang="en">'+esc(q.ch[q.a])+'</span></strong>'+
+    '<p>'+right+'</p></div></div>'+(note?.clock?perfectLab():'');
+}
+function grammarExplanation(q,picked){
+  if(picked===q.a) return q.exp+jaLine(q);
+  return grammarContrast(q,picked)+jaLine(q)+sayBlock(fullSentence(q));
+}
+
 function jaLine(q){ return q.ja ? `<div class="tr"><b>訳</b>　${esc(q.ja)}</div>` : ''; }
 // 文章：英文の段落の下に、その段落の日本語訳を並べる
 function parasWithJa(p){
@@ -1332,9 +1427,10 @@ function vcSay(){ if(VC.cur) speak(VC.cur.en, 0.85); }
 function vcAnswer(picked, btn){
   const x=VC.cur, correct=picked===0;                 // 0 番目が正解（表示順は renderChoices が混ぜる）
   markChoices(byId('vcChoices'), 0, picked, btn);
-  const {before,box}=vcRecord(x, correct, 3);
+  const {before,box,recalled}=vcRecord(x, correct, 3);
   if(correct) VC.ok++; if(box>=2 && before<2) VC.newKnown++;
   byId('vcExplain').innerHTML=vcExplainHtml(x, correct);
+  if(recalled) awardStamp('retry','日をあけて「'+x.en+'」の意味を思い出した',byId('vcExplain'));
   byId('vcExplain').classList.remove('hidden'); byId('vcNextWrap').classList.remove('hidden');
   if(x.ex) speak(x.ex, 0.9); mapActive(); vcRenderChips();
 }
@@ -1342,8 +1438,10 @@ function vcAnswer(picked, btn){
 function vcRecord(x, correct, top){
   const m=vcLoad(); m.s=m.s||{}; const before=vcBox(m,x.id), b=Math.max(0,before);
   const box = correct ? Math.max(b, Math.min(top, b+1)) : 0;
-  m.s[x.id]={box, at:todayStr()}; vcSave(m);
-  return {before, box};
+  const previous=m.s[x.id]?.at, day=todayStr();
+  const recalled=correct && before===0 && isDay(previous) && previous<day;
+  m.s[x.id]={box,at:day}; vcSave(m);
+  return {before,box,recalled};
 }
 function vcExplainHtml(x, correct){
   const t=esc(x.ex), met=x.kind==='met';
@@ -1448,6 +1546,144 @@ const RADVICE={
   'つなぎ言葉':'however・but（でも）、so・therefore（だから）、for example（たとえば）で話の向きが変わります。とくに however や but のあとに、書き手の本当に言いたいことが来ることが多いです。この言葉に印を付けながら読むと、流れを見失いにくくなります。',
   '語の意味':'知らない語に出会ったら、辞書を引く前に前後の文から意味を予想します。多読では「語句のヒント」を開く前に一度予想し、答え合わせをしてみてください。単語帳だけでなく、文の中で覚えた語のほうが忘れにくくなります。'
 };
+const READING_PLAN_KEY='ed_read_practice_v1';
+function readingPlan(){
+  const plan=lsObj(READING_PLAN_KEY);
+  plan.tasks=onlyObjs(plan.tasks)||{};
+  plan.drafts=onlyObjs(plan.drafts)||{};
+  return plan;
+}
+function storeReadingPlan(plan){
+  try{ localStorage.setItem(READING_PLAN_KEY, JSON.stringify(plan)); }catch(e){}
+}
+function planReadingReview(results){
+  const plan=readingPlan(), tomorrow=addDays(todayStr(),1);
+  const passageIds=results.map(r=>r.id), missed=new Set(), mainIdeas=[];
+  for(const r of results){
+    for(const a of r.qres){
+      if(!a.correct && RTYPES.includes(a.type)){
+        const prev=plan.tasks[a.type];
+        plan.tasks[a.type]={due:isDay(prev?.due) && prev.due<tomorrow ? prev.due : tomorrow,
+          level:r.level, avoid:passageIds, last:prev?.last};
+        missed.add(a.type);
+      }
+      if(a.type==='要点' && a.correct && READING.find(p=>p.id===r.id)?.summaryExample) mainIdeas.push(r.id);
+    }
+  }
+  if(!plan.writing && new Set(mainIdeas).size>=2 && !missed.has('要点')){
+    const pid=mainIdeas.find(id=>!plan.drafts[id]?.completed);
+    if(pid) plan.writing={pid,due:tomorrow};
+  }
+  storeReadingPlan(plan);
+  const notes=[];
+  if(missed.size) notes.push('翌日から「今日の練習」で、'+[...missed].join('・')+'を別の文章で1日1問ずつ確かめます。');
+  if(plan.writing) notes.push(mdText(plan.writing.due)+'から「今日の練習」に英語で一文要約が入ります。');
+  return notes;
+}
+function dueReadingItems(){
+  const plan=readingPlan(), day=todayStr(), items=[];
+  const due=Object.entries(plan.tasks).filter(([type,t])=>RTYPES.includes(type) && isDay(t.due) && t.due<=day);
+  due.sort((a,b)=>a[1].due.localeCompare(b[1].due));
+  if(plan.lastRead!==day){
+    for(const [type,t] of due){
+      const pool=READING.filter(p=>!(Array.isArray(t.avoid) && t.avoid.includes(p.id)) && p.id!==t.last && p.questions.some(q=>q.type===type));
+      pool.sort((a,b)=>Math.abs(a.level-t.level)-Math.abs(b.level-t.level));
+      if(!pool.length) continue;
+      const passage=pool[0];
+      items.push({k:'read',type,passage,question:passage.questions.find(q=>q.type===type)});
+      break;
+    }
+  }
+  if(plan.writing?.due<=day && plan.lastWrite!==day){
+    const passage=READING.find(p=>p.id===plan.writing.pid && p.summaryExample);
+    if(passage) items.push({k:'write',passage});
+  }
+  return items;
+}
+const exchangeTask={
+  id:'exchange-bus',title:'交流会への行き方',text:
+    'Email from Mia\nLet’s meet at the museum entrance at 9:30 on Saturday. The entrance is a ten-minute walk from Museum Stop. Which is the latest bus we can take from East Station? Please tell me why.\n\nSaturday bus timetable\nEast Station → Museum Stop\n8:40 → 9:00\n9:00 → 9:15\n9:15 → 9:28',
+  prompt:'Miaに、乗る便とその理由を英語2文で返信してください。',
+  summaryExample:'Let’s take the 9:00 bus from East Station. It gets to Museum Stop at 9:15, so we can walk to the entrance by 9:25.',
+  check:'9時発の便を伝えましたか。到着後に10分歩いても9時半に間に合うことを説明できましたか。'
+};
+function startExchange(){
+  openToday([{k:'route',passage:exchangeTask},{k:'write',passage:exchangeTask}],new Set(),new Set());
+}
+function showReadingPractice(it){
+  const p=it.passage, writing=it.k==='write';
+  const labels={route:'メールと時刻表',read:'読解・'+it.type,write:p.prompt?'英語で返信':'英語で一文要約'};
+  byId('tyKind').textContent=labels[it.k];
+  byId('tyStem').textContent=p.title+'\n\n'+p.text;
+  byId('tyHint').textContent=writing ? '' : it.k==='route'?'集合に間に合う最も遅い便は？':it.question.q;
+  byId('tyPlay').classList.add('hidden');
+  const box=byId('tyChoices'); box.replaceChildren();
+  if(writing){
+    byId('tyWriting').classList.remove('hidden');
+    byId('tyPrompt').textContent=p.prompt||'この文章の要点を、英語で一文にまとめてください。';
+    byId('tyDraft').value=readingPlan().drafts[p.id]?.text||'';
+    byId('tyDraft').disabled=false;
+    byId('tyModelBtn').disabled=!byId('tyDraft').value.trim();
+    byId('tyComplete').classList.add('hidden'); byId('tyModel').classList.add('hidden');
+  } else {
+    const choices=it.k==='route'?['8:40','9:00','9:15']:it.question.choices;
+    renderChoices(box, choices, answerReadingPractice);
+  }
+}
+function answerReadingPractice(picked,btn){
+  if(btn.disabled) return;
+  const it=TY.cur, route=it.k==='route', q=it.question;
+  const ans=route?1:q.answer, correct=picked===ans;
+  markChoices(byId('tyChoices'),ans,picked,btn);
+  let recovered=false;
+  let message=route?'9:00発なら9:15に着き、10分歩いて9:25に集合場所に着きます。9:15発では9:38になります。':
+    q.explain+(q.evidence?'\n根拠：'+q.evidence:'');
+  if(!route){
+    const plan=readingPlan(), t=plan.tasks[it.type], day=todayStr();
+    if(t && t.due<=day && plan.lastRead!==day){
+      if(correct){ delete plan.tasks[it.type]; recovered=true; }
+      else { t.due=addDays(day,1); t.last=it.passage.id; }
+      plan.lastRead=day;
+      storeReadingPlan(plan);
+    }
+    if(!correct) message+='\n次回も別の文章で確認します。';
+  }
+  TY.n++;
+  if(correct) TY.ok++;
+  byId('tyExplain').textContent=(correct?'正解。':'正解は「'+(route?'9:00':q.choices[ans])+'」。')+message;
+  if(recovered) awardStamp('retry','別の文章で「'+it.type+'」に正解した',byId('tyExplain'));
+  byId('tyExplain').classList.remove('hidden'); byId('tyNextWrap').classList.remove('hidden');
+  mapActive();
+}
+function saveWritingDraft(){
+  const it=TY.cur;
+  if(it?.k!=='write') return;
+  const plan=readingPlan(), id=it.passage.id, text=byId('tyDraft').value;
+  plan.drafts[id]={...plan.drafts[id],text};
+  storeReadingPlan(plan);
+  byId('tyModelBtn').disabled=!text.trim();
+  byId('tyComplete').classList.add('hidden'); byId('tyModel').classList.add('hidden');
+}
+function showWritingModel(){
+  const p=TY.cur.passage;
+  if(!byId('tyDraft').value.trim()) return;
+  byId('tyModel').textContent='解答例　'+p.summaryExample+'　'+(p.check||'例と表現が違っても、文章全体で伝えたいことを一文で説明できたか確かめてください。');
+  byId('tyModel').classList.remove('hidden'); byId('tyComplete').classList.remove('hidden');
+}
+function finishWriting(){
+  if(byId('tyComplete').classList.contains('hidden') || !byId('tyDraft').value.trim()) return;
+  const p=TY.cur.passage, plan=readingPlan(), day=todayStr();
+  plan.drafts[p.id]={text:byId('tyDraft').value,completed:day};
+  if(plan.writing?.pid===p.id){ delete plan.writing; plan.lastWrite=day; }
+  storeReadingPlan(plan);
+  TY.written++;
+  byId('tyDraft').disabled=true; byId('tyModelBtn').disabled=true; byId('tyComplete').classList.add('hidden');
+  byId('tyExplain').textContent='英作文を自己確認済みとして記録しました。';
+  awardStamp('write','「'+p.title+'」の英作文を自己確認した',byId('tyExplain'));
+  byId('tyExplain').classList.remove('hidden'); byId('tyNextWrap').classList.remove('hidden');
+  mapActive();
+}
+
 const READ_N=3;
 let RD={};
 function grammarDone(){ return !!(S && S.answered && S.answered.length && S.result); }
@@ -1459,7 +1695,8 @@ function grammarWeakSkills(){
 async function startReading(){
   await readingReady;
   if(!READING.length){ alert('読解のデータが読み込めませんでした。index.html と同じフォルダに data.js があるか確かめてください。'); return; }
-  const g = grammarDone() ? (S.achieved||1) : 3;
+  const saved=lsGet('ed_gram_level');
+  const g=grammarDone() ? (S.achieved||1) : (saved===null ? 3 : lsLevel('ed_gram_level')||1);
   RD={ level:Math.min(6,Math.max(1,g)), idx:0, results:[], used:new Set(), cur:null, qres:[] };
   show('s-reading'); readingServe();
 }
@@ -1497,8 +1734,20 @@ function readingServe(){
 }
 function rdSpeak(){ if(RD.cur) speak(String(RD.cur.text).replace(/\s*\n+\s*/g,' '), 0.9); }
 function readingAnswer(qi,picked,btn,w){
-  if(w.dataset.done) return; w.dataset.done='1';
+  if(w.dataset.done) return;
+  w.dataset.picked=String(picked);
+  for(const option of w.querySelectorAll('.choice')) option.setAttribute('aria-pressed',String(option===btn));
+  const rows=[...byId('rdQs').children];
+  if(rows.some(row=>row.dataset.picked===undefined)) return;
+  rows.forEach((row,i)=>showReadingAnswer(row,i,Number(row.dataset.picked)));
+  byId('rdNextWrap').classList.remove('hidden');
+  const last=RD.cur.questions[qi];
+  if(picked!==last.answer && last.evidence) speak(last.evidence,0.9);
+}
+function showReadingAnswer(w,qi,picked){
+  w.dataset.done='1';
   const q=RD.cur.questions[qi], correct=picked===q.answer;
+  const btn=w.querySelector('button[data-i="'+picked+'"]');
   markChoices(w.querySelector('.choices'), q.answer, picked, btn);
   const rec={type:q.type, skills:q.skills||[], correct, q:q.q, pid:RD.cur.id, ev:q.evidence||'', unknown:[]};
   RD.qres.push(rec);
@@ -1516,8 +1765,6 @@ function readingAnswer(qi,picked,btn,w){
     metAdd([g], rec.ev, `読解「${title}」`, lv);
   }; });
   ex.classList.remove('hidden');
-  if(!correct && q.evidence) speak(q.evidence, 0.9);
-  if(RD.qres.length>=RD.cur.questions.length) byId('rdNextWrap').classList.remove('hidden');
 }
 function readingNext(){
   stopSpeak(); mapActive();
@@ -1534,28 +1781,26 @@ function readingFinish(){
   const rl = passed.length ? Math.max(...passed) : 0;
   try{ localStorage.setItem('ed_read_level', String(rl)); }catch(e){}
   show('s-rresult');
-  byId('rrLevel').textContent = rl ? LEVELS[rl].cefr : 'Pre-A1';
-  byId('rrHead').textContent = rl ? `${LEVELS[rl].grade}レベルの文章なら、内容をおおむね読み取れます` : '中1レベルのやさしい文章から慣れていきましょう';
-  byId('rrSub').textContent = rl<6 ? `多読は ${LEVELS[Math.max(1,rl||1)].grade}レベル前後の文章から始めるのがおすすめです。` : '高校卒業レベルの文章を読み取れています。';
-  // 文法の結果と比べる
+  byId('rrLevel').textContent=rl ? LEVELS[rl].grade : '—';
+  byId('rrHead').textContent='今回読み取れた文章の範囲';
+  byId('rrSub').textContent=rl ? '4問中3問以上に正解した文章のうち、最も高い学年です。' : '各文章で読み取れた内容を、下の結果から確認できます。';
   const cmp=byId('rrCompare');
-  if(grammarDone()){
-    const g=S.achieved||0; let msg='';
-    if(rl<g) msg=`文法は${LEVELS[g]?LEVELS[g].grade:'—'}レベルまで取れていますが、文章は${rl?LEVELS[rl].grade:'中1未満'}レベルでつまずきました。文法のほかに原因がありそうです。下の「つまずきの原因の見立て」で、<b>語彙</b>か、<b>文章を読む力（要点・推測・流れをつかむ力）</b>かを分けています。`;
-    else if(rl>g) msg=`文章は${LEVELS[rl].grade}レベルまで読めています。文法の取りこぼしがあっても、文脈で補えています。文法の弱点スキルを固めると、さらに上の文章も読めるようになります。`;
-    else msg=`文法と読解の到達レベルがそろっています（${rl?LEVELS[rl].grade:'中1未満'}）。`;
-    cmp.innerHTML=msg; cmp.classList.remove('hidden');
-  } else {
-    cmp.innerHTML='文法の診断も受けると、読解でつまずいた原因に、文法の弱点が関わっているかも見分けられます。'; cmp.classList.remove('hidden');
-  }
+  cmp.textContent=grammarDone() ? '今回の文法の目安：'+(S.achieved ? LEVELS[S.achieved].grade : '確認中') : '文法の診断も受けると、誤答した文に含まれる文法と照合できます。';
+  cmp.classList.remove('hidden');
   // 種類別
   const all=res.flatMap(r=>r.qres);
   const bars=byId('rrTypes'); bars.innerHTML='';
+  const plan=planReadingReview(res);
+  byId('rrPlan').textContent=plan.join('　');
+  byId('rrPlan').classList.toggle('hidden', !plan.length);
   RTYPES.forEach(t=>{
-    const xs=all.filter(x=>x.type===t); if(!xs.length) return;
-    const c=xs.filter(x=>x.correct).length, rate=c/xs.length, pct=Math.round(rate*100);
-    let cls='mid',tag='もう少し',col='var(--warn)';
-    if(rate>=0.75){cls='ok';tag='得意';col='var(--ok)';} else if(rate<0.5){cls='weak';tag='弱点';col='var(--ng)';}
+    const xs=all.filter(x=>x.type===t);
+    const c=xs.filter(x=>x.correct).length, rate=xs.length?c/xs.length:0, pct=Math.round(rate*100);
+    const passages=new Set(xs.map(x=>x.pid)).size;
+    let cls='mid',tag=xs.length?'今回の結果':'未出題',col='var(--warn)';
+    if(passages===1) tag=c===xs.length?'1本で正解':'別の文章で再確認';
+    if(passages>=2 && c===xs.length){cls='ok';tag='複数の文章で正解';col='var(--ok)';}
+    if(passages>=2 && c<xs.length) tag='復習して再確認';
     const d=document.createElement('div'); d.className='bar';
     d.innerHTML=`<div class="lab"><span>${t} <span class="muted">(${c}/${xs.length})</span></span><span class="tag ${cls}">${tag}</span></div>
       <div class="track"><div class="fill" style="width:${pct}%;background:${col}"></div></div>`;
@@ -1593,7 +1838,7 @@ function readingFinish(){
     const rest=wrong.filter(x=>!byGram.includes(x) && !byVocab.includes(x));
     if(rest.length){
       const types={}; rest.forEach(x=>types[x.type]=(types[x.type]||0)+1);
-      const head=`<b>文章を読む力が原因かもしれない：${rest.length}問</b>　${grammarDone()?'文法の弱点や、分からなかった語とは関係のない文で落としています。':'文法の診断を受けると、ここをさらに切り分けられます。'}種類ごとの伸ばし方：`;
+      const head=`<b>文章を読む力が原因かもしれない：${rest.length}問</b>　${grammarDone()?'今回の記録だけでは原因を特定できない問題です。':'文法の診断を受けると、ここをさらに切り分けられます。'}種類ごとの伸ばし方：`;
       const list=Object.entries(types).sort((a,b)=>b[1]-a[1]).map(([t,n])=>
         `<li><b>${esc(t)}（${n}問）</b>　${RADVICE[t]||''}</li>`).join('');
       items.push(`${head}<ul class="clean" style="margin-top:8px">${list}</ul>`);
@@ -1713,6 +1958,7 @@ function tdRate(r){
   const added=metAdd(p.gloss, p.text, `多読「${p.title||''}」`, p.level);
   byId('tdRateWrap').classList.add('hidden');
   byId('tdNextMsg').textContent=`記録しました。${msg}`+(added?`　この文章の語句 ${added}個を「単語と熟語」の練習に入れました。`:'');
+  awardStamp('book','「'+p.title+'」を読み終えた',byId('tdNextMsg'));
   byId('tdVocabBtn').classList.toggle('hidden', !metWaiting());
   byId('tdNextWrap').classList.remove('hidden');
   tdStatsRender();
@@ -1735,6 +1981,19 @@ function mapLoad(){
     if(!Object.hasOwn(MP_RANK,r.st) || (r.st==='known' && /^診断で.+まで到達$/.test(r.how||''))) delete m.s[k];
   });
   ['days','fresh','badges'].forEach(k=>{ if(!Array.isArray(m[k])) delete m[k]; });
+  // 以前の地図では語彙が1マスだった。最後の回答で学年を特定できる項目だけ引き継ぐ。
+  for(const key of ['語彙','関係代名詞','関係副詞']){
+    const rec=m.s?.[key];
+    if(!rec) continue;
+    const lastId=Array.isArray(rec.seen) ? rec.seen[rec.seen.length-1] : null;
+    const q=lastId && BANK.find(x=>x.id===lastId);
+    const target=q?.skill || (key==='語彙' && [1,2,3,6].includes(rec.lv) ? LEVELS[rec.lv].grade+'の語彙' : key);
+    if(target!==key){
+      if(!m.s[target] || (rec.at||'')>(m.s[target].at||'')) m.s[target]={...rec,lv:q?.lv||rec.lv};
+      delete m.s[key];
+      if(m.fresh) m.fresh=m.fresh.map(k=>k===key ? target : k);
+    } else if(key==='関係副詞' && rec.lv===3) rec.lv=4;
+  }
   if(m.fresh) m.fresh=m.fresh.filter(k=>m.s?.[k]?.st==='known');
   return m;
 }
@@ -1768,7 +2027,7 @@ function mapReview(skill, correct, q, sure){
   }
   if(r.st!=='known') fresh.delete(skill); else if(was!=='known') fresh.add(skill);
   m.s[skill]=r; m.fresh=[...fresh]; mapSave(m);
-  return {was, rec:r};
+  return {was, rec:r, previousDay:cur.at};
 }
 function seenAdd(seen, id){ return [...(Array.isArray(seen)?seen:[]).filter(x=>x!==id), id].slice(-8); }
 // 地図に並べるスキル（バンクの各スキルを、いちばん最初に出てくる学年の輪に置く）
@@ -1783,6 +2042,7 @@ function mapMark(skill, state, how, fromDiagnosis=false, q=null){
   const cur=m.s[skill];
   if(cur && !fromDiagnosis && MP_RANK[cur.st]>=MP_RANK[state]) return;
   const rec=m.s[skill]={st:state, at:todayStr(), how:how||''};
+  if(state==='unsure') rec.due=addDays(rec.at,1);
   if(state==='known' && cur?.st==='known') rec.n=Math.max(mapN(cur), 2);      // すでに間がのびている項目は、短くしない
   if(q){ rec.lv=q.lv; rec.seen=seenAdd(cur?.seen, q.id); }
   if(state==='known' && cur?.st!=='known'){
@@ -1948,26 +2208,37 @@ async function startToday(){
   });
   const a=[...shuffle(listen), ...shuffle(gram)], b=shuffle(tyVocab()).map(x=>({k:'vocab', x})), queue=[];
   for(let i=0,j=0; i<a.length||j<b.length;) queue.push(j>=b.length || (i<a.length && i*b.length<=j*a.length) ? a[i++] : b[j++]);   // 文法と単語を交互に混ぜる
+  queue.unshift(...dueReadingItems());
   if(!queue.length){ startVocab(); return; }
-  TY={queue, i:0, n:0, ok:0, used, lines, known:[], again:new Set(), words:0, cur:null};
+  openToday(queue,used,lines,true);
+}
+function openToday(queue,used,lines,daily=false){
+  TY={queue,daily,written:0, i:0, n:0, ok:0, used, lines, known:[], again:new Set(), words:0, cur:null};
   byId('tyQuiz').classList.remove('hidden'); byId('tyDone').classList.add('hidden');
   show('s-today'); tyServe();
 }
 function tyServe(){
   if(TY.i>=TY.queue.length){ tyFinish(); return; }
   const it=TY.cur=TY.queue[TY.i], L=it.k==='listen', V=it.k==='vocab', stem=byId('tyStem');
-  byId('tyKind').textContent=(it.retry?'もう一度・':'')+(L?'聞いて意味を選ぶ':V?(it.x.kind==='idiom'?'熟語':'単語'):it.first&&!it.retry?'はじめての文法':'文法');
   byId('tyCount').textContent=`${TY.i+1} / ${TY.queue.length}`;
   byId('tyBar').style.width=Math.round(TY.i/TY.queue.length*100)+'%';
-  if(it.k==='gram') stem.innerHTML=it.q.q.replace('___','<span class="blank">?</span>'); else stem.textContent=it.x.en;
+  byId('tyWriting').classList.add('hidden');
+  byId('tyConf').classList.add('hidden');
+  byId('tyExplain').replaceChildren(); byId('tyExplain').classList.add('hidden'); byId('tyNextWrap').classList.add('hidden');
+  const reading=!!it.passage;
+  stem.classList.toggle('task-text',reading);
+  if(reading){
+    stem.classList.remove('hidden'); showReadingPractice(it); window.scrollTo({top:0}); return;
+  }
+  byId('tyKind').textContent=(it.retry?'もう一度・':'')+(L?'聞いて意味を選ぶ':V?(it.x.kind==='idiom'?'熟語':'単語'):it.first&&!it.retry?'はじめての文法':'文法');
+  if(it.k==='gram') stem.innerHTML=grammarStem(it.q); else stem.textContent=it.x.en;
   stem.classList.toggle('hidden', L && CAN_SPEAK);
-  byId('tyHint').textContent = L ? (CAN_SPEAK?'英文を聞いて、意味を選んでください。':'英文の意味を選んでください。') : V ? '意味を選んでください。' : `分野: ${it.q.cat}`;
+  byId('tyHint').textContent = L ? (CAN_SPEAK?'英文を聞いて、意味を選んでください。':'英文の意味を選んでください。') : V ? '意味を選んでください。' : grammarContext(it.q);
   byId('tyPlay').classList.toggle('hidden', it.k==='gram' || !CAN_SPEAK);
   byId('tyShowText').classList.toggle('hidden', !L);
   const ch = L ? it.x.choices : V ? [it.x.ja, ...(it.x.distractors||metDistractors(it.x))] : it.q.ch;
-  TY.pending=null; byId('tyConf').classList.add('hidden');
+  TY.pending=null;
   renderChoices(byId('tyChoices'), ch, it.first&&!it.retry ? tyChoose : tyAnswer);
-  const ex=byId('tyExplain'); ex.innerHTML=''; ex.classList.add('hidden'); byId('tyNextWrap').classList.add('hidden');
   window.scrollTo({top:0});
   if(L) setTimeout(()=>{ if(TY.cur===it && !byId('s-today').classList.contains('hidden')) speak(it.x.en); }, 250);
 }
@@ -1987,20 +2258,26 @@ function tySure(sure){
 function tyAnswer(picked, btn, sure){
   const it=TY.cur, ans = it.k==='listen' ? it.x.answer : it.k==='vocab' ? 0 : it.q.a, correct=picked===ans;
   markChoices(byId('tyChoices'), ans, picked, btn);
-  let html='', note='';
+  let html='', note='', recovery='';
   if(it.k==='listen'){
     byId('tyStem').classList.remove('hidden'); byId('tyShowText').classList.add('hidden');
     html=(correct?'✅ 正解。':'❌ 不正解。 ')+`意味：<b>${esc(it.x.choices[ans])}</b>`+(it.x.point?`<br>${it.x.point}`:'');
     if(!correct) speak(it.x.en, 0.8);
   } else if(it.k==='vocab'){
     html=vcExplainHtml(it.x, correct);
-    if(!it.retry){ vcRecord(it.x, correct, 5); tyCountUp('v'); TY.words++; }
+    if(!it.retry){
+      const {recalled}=vcRecord(it.x, correct, 5); tyCountUp('v'); TY.words++;
+      if(recalled) recovery='日をあけて「'+it.x.en+'」の意味を思い出した';
+    }
     if(it.x.ex) speak(it.x.ex, 0.9);
   } else {
     const q=it.q;
-    html=(correct?'✅ 正解。':'❌ 不正解。 ')+q.exp+jaLine(q)+(correct?'':sayBlock(fullSentence(q)));
+    html=(correct?'✅ 正解。':'❌ 不正解。 ')+grammarExplanation(q,picked);
     if(!it.retry){
-      const {was,rec}=mapReview(it.skill, correct, q, sure); tyCountUp('g'); if(it.first) tyCountUp('f');
+      const {was,rec,previousDay}=mapReview(it.skill, correct, q, sure);
+      if(correct && ['learning','unsure'].includes(was) && isDay(previousDay) && previousDay<rec.at)
+        recovery='日をあけて「'+it.skill+'」に正解した';
+      tyCountUp('g'); if(it.first) tyCountUp('f');
       if(rec.st==='known' && was!=='known') TY.known.push(it.skill);
       if(rec.st!=='known') TY.again.add(it.skill);
       note = rec.st!=='known' ? (correct?'明日も正解すると「確認済み」になります。':'明日もう一度出します。') : (was!=='known'?'「確認済み」になりました。':'')+`次は ${mdText(rec.due)} に確かめます。`;
@@ -2017,31 +2294,121 @@ function tyAnswer(picked, btn, sure){
   mapActive();
   const ex=byId('tyExplain'); ex.innerHTML=html+(note?`<div class="tr"><b>${esc(it.skill)}</b>　${note}</div>`:''); ex.classList.remove('hidden');
   byId('tyNextWrap').classList.remove('hidden');
+  if(recovery) awardStamp('retry',recovery,ex);
   byId('tyNextWrap').scrollIntoView({block:'nearest', behavior:'smooth'});
 }
 function tyNext(){ if(byId('tyNextWrap').classList.contains('hidden')) return; stopSpeak(); TY.i++; tyServe(); }
 function tyFinish(){
   TY.cur=null;
-  const list=a=>a.map(k=>'「'+esc(k)+'」').join('・'), out=[`正解 <b>${TY.ok} / ${TY.n}</b>・${mapStreak(mapLoad().days)}日続いています。`];
+  const list=a=>a.map(k=>'「'+esc(k)+'」').join('・'), out=[];
+  if(TY.n) out.push(`正解 <b>${TY.ok} / ${TY.n}</b>・${mapStreak(mapLoad().days)}日続いています。`);
+  if(TY.written) out.push('英作文 '+TY.written+'件を自己確認しました。');
   if(TY.known.length) out.push(`新しく確認済み：${list(TY.known)}`);
   if(TY.again.size) out.push(`明日もう一度：${list([...TY.again])}`);
   if(!tyGramAny()) out.push('文法は全項目を確かめました。忘れかけたころに、また出します。');
   byId('tyDoneMsg').innerHTML=out.join('<br>');
+  if(TY.daily && TY.n) awardStamp('practice','今日の練習を最後まで終えた',byId('tyDoneMsg'));
   byId('tyQuiz').classList.add('hidden'); byId('tyDone').classList.remove('hidden');
   window.scrollTo({top:0});
 }
 function tyGramAny(){ const lim=addDays(todayStr(),2), s=mapLoad().s||{}; return mapSkills().some(x=>!s[x.skill]) || Object.values(s).some(r=>mapDue(r)<=lim); }
 // 最初の画面の一番上のボタン：記録がなければ診断、あれば今日の練習、終わっていれば単語の続き
+const STAMP_PREFIX='ed_passport_v1:';
+const STAMPS={
+  start:{mark:'発',name:'出発'}, practice:{mark:'歩',name:'一歩'}, retry:{mark:'再',name:'再挑戦'},
+  book:{mark:'読',name:'読破'}, write:{mark:'伝',name:'表現'}
+};
+const STAMPS_PER_PAGE=5;
+function passportDays(){
+  const days=[];
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const key=localStorage.key(i);
+      if(!key.startsWith(STAMP_PREFIX)) continue;
+      const day=key.slice(STAMP_PREFIX.length), stamp=lsObj(key);
+      if(isDay(day) && Object.hasOwn(STAMPS,stamp.kind) && typeof stamp.detail==='string') days.push({...stamp,day});
+    }
+  }catch(e){}
+  return days.sort((a,b)=>a.day.localeCompare(b.day));
+}
+function awardStamp(kind,detail,feedback){
+  const key=STAMP_PREFIX+todayStr();
+  try{
+    if(localStorage.getItem(key)!==null) return;
+    localStorage.setItem(key,JSON.stringify({kind,detail}));
+  }catch(e){ return; }
+  const note=document.createElement('div');
+  note.className='stamp-earned'; note.setAttribute('role','status');
+  const count=passportDays().length;
+  note.textContent='「'+STAMPS[kind].name+'」のスタンプを獲得！ '+detail+(count%STAMPS_PER_PAGE===0?'　パスポートが1ページ完成しました。':'');
+  feedback.appendChild(note);
+}
+function passportMission(){
+  const reading=dueReadingItems();
+  const read=reading.find(it=>it.k==='read');
+  if(read) return {title:'別の文章で「'+read.type+'」を解き直す',start:()=>openToday([read],new Set(),new Set())};
+  const day=todayStr();
+  const gram=tyGram().find(({r})=>TY_WEAK(r) && isDay(r.at) && r.at<day);
+  if(gram) return {title:'「'+gram.skill+'」をもう一度使ってみる',start:()=>{
+    const used=new Set(), lines=new Set(), q=tyPickQ(gram.skill,gram.r,used,lines);
+    used.add(q.id); lines.add(lineKey(fullSentence(q)));
+    openToday([{k:'gram',q,skill:gram.skill}],used,lines);
+  }};
+  const write=reading.find(it=>it.k==='write');
+  if(write) return {title:'読んだ文章を英語一文で要約する',start:()=>openToday([write],new Set(),new Set())};
+  return {title:'多読を1本読み、感想を記録する',start:startTadoku};
+}
+function renderPassport(pageIndex, selected){
+  const days=passportDays(), today=todayStr();
+  const earned=days.find(s=>s.day===today);
+  const last=Math.floor(Math.max(0,days.length-1)/STAMPS_PER_PAGE);
+  const page=Math.min(last,Math.max(0,pageIndex??last));
+  const stamps=days.slice(page*STAMPS_PER_PAGE,(page+1)*STAMPS_PER_PAGE);
+  selected=selected??stamps.length-1;
+  byId('passportPage').textContent=(page+1)+' / '+(last+1)+' ページ';
+  const slots=byId('passportStamps'); slots.replaceChildren();
+  for(let i=0;i<STAMPS_PER_PAGE;i++){
+    const stamp=stamps[i], slot=document.createElement('li');
+    if(stamp){
+      const design=STAMPS[stamp.kind], button=document.createElement('button');
+      button.type='button'; button.className='seal '+stamp.kind;
+      button.setAttribute('aria-label',stamp.day+' '+design.name+'のスタンプ');
+      button.setAttribute('aria-pressed',String(selected===i));
+      button.innerHTML='<b>'+design.mark+'</b><small>'+design.name+'</small>';
+      button.onclick=()=>{renderPassport(page,i); byId('passportStamps').querySelectorAll('button')[i].focus();};
+      slot.appendChild(button);
+    } else {
+      slot.className='empty-seal'; slot.setAttribute('aria-label','空き');
+    }
+    slots.appendChild(slot);
+  }
+  const detail=stamps[selected];
+  byId('passportDetail').textContent=detail ? mdText(detail.day)+'　'+detail.detail : '5個で1ページ完成。初めての文法診断や今日のミッションで、1日1個集められます。';
+  byId('passportPrev').disabled=page===0; byId('passportNext').disabled=page===last;
+  byId('passportPrev').onclick=()=>renderPassport(page-1); byId('passportNext').onclick=()=>renderPassport(page+1);
+  byId('passportNav').hidden=last===0;
+  byId('passportQuest').hidden=!!earned;
+  if(!earned){
+    const mission=passportMission();
+    byId('passportQuest').textContent='今日のミッション　'+mission.title+' →';
+    byId('passportQuest').onclick=()=>passportMission().start();
+  }
+  byId('passportTotal').textContent=(earned?'本日獲得 · ':'')+'累計 '+days.length+'個';
+}
+
 async function homeRender(){
   try{ mapIntroRender(); }catch(e){}
-  await Promise.all([bankReady, listenReady, vocabReady]);
+  await Promise.all([bankReady, listenReady, vocabReady, readingReady]);
+  renderPassport();
   const b=byId('homeMain'), set=(t,sub,go)=>{ byId('homeMainT').textContent=t; byId('homeMainS').textContent=sub; b.onclick=go; };
-  if(!Object.keys(mapLoad().s||{}).length){ set('まず、文法の診断から →','約10分。どこからやり直すかを見つけます', ()=>startTest()); return; }
+  const reading=dueReadingItems();
+  if(!Object.keys(mapLoad().s||{}).length && !reading.length && lsGet('ed_read_level')===null){ set('まず、文法の診断から →','約10分。どこからやり直すかを見つけます', ()=>startTest()); return; }
   const g=tyGram(), v=tyVocab(), hear=Math.min(4, g.filter(x=>TY_WEAK(x.r)).length);
-  if(!g.length && !v.length){ set('今日の練習は終わりました ✓','もう少し続けるなら、単語をもう10個', ()=>startVocab()); return; }
-  const min=Math.max(1, Math.round((g.length*30+hear*20+v.length*15)/60));
-  set('今日の練習 →', [g.length?`文法 ${g.length}項目`:'', v.length?`単語 ${v.length}個`:''].filter(Boolean).join('・')+`（約${min}分）`, ()=>startToday());
+  if(!g.length && !v.length && !reading.length){ set('今日の練習は終わりました ✓','もう少し続けるなら、単語をもう10個', ()=>startVocab()); return; }
+  const min=Math.max(1, Math.round((g.length*30+hear*20+v.length*15+reading.length*90)/60));
+  set('今日の練習 →', [...reading.map(it=>it.k==='write'?'英語で一文要約':'読解・'+it.type), g.length?`文法 ${g.length}項目`:'', v.length?`単語 ${v.length}個`:''].filter(Boolean).join('・')+`（約${min}分）`, ()=>startToday());
 }
+byId('homePerfectLab').innerHTML=perfectLab();
 homeRender();
 
 /* ホーム画面に入れて使うとき（PWA）。オフライン用の保存は sw.js。file:// で開いたときは何もしない */
